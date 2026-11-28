@@ -423,6 +423,7 @@
             per: 25.0,             // a captain per this many fighters (at most one per squad; 0: none)
             aura: 0.008,           // morale per second back to those within radius m, up to their start
             radius: 25.0,
+            wall_aura: 0.4,        // squad model: the share of it a squad gets at a town's wall
             shock: 0.15,           // morale lost at once within shock_radius m when a captain falls
             shock_radius: 30.0,
             ruler_aura: 2.0,       // a ruler leading in person: aura times this,

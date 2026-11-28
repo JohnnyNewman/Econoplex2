@@ -1415,7 +1415,14 @@ against 340 s on the soldier model; in the open (`captains.rs`) the two
 models' captains are alike (141 against 136 s, 160 against 151 s). The
 squad model's aura makes up a squad's whole morale loss while it loses
 men slowly, as it does on a wall; on the soldier model each man still
-breaks under his own wounds. That is left for the captains' own tuning.
+breaks under his own wounds. So on a field with a town's wall, every
+squad of the squad model gets `captains.wall_aura` (0.4) of a captain's
+aura, both sides alike: the captain there holds the wall 308 s against
+286 s (24 seeds), against 353 s and 339 s on the soldier model. As both
+sides' captains had held their squads at the wall alike, the equal
+mirrors stay in the band without retuning (squad model, 50 seeds,
+attackers' wins: two swordsman squads 34 %, spears 34 %, swordsmen and
+archers 20 %, six swordsman squads 42 %, three against two 96 %).
 
 **In the economy, measured.** 16 seeds × 30 years against main (#221):
 
