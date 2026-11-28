@@ -65,25 +65,35 @@ pub struct LiveBattle {
     pub resolve: bool,
     /// The player ended the deployment.
     pub start: bool,
+    /// What the player said in talks (`sim_core::parley`), in turn.
+    pub parley: Vec<Parley>,
     /// Battle seconds due and not yet stepped.
     due: f32,
 }
+
+use sim_core::parley::Say as Parley;
 
 /// Called by the sim loop on every fixed update before the economy: apply the
 /// player's orders, step a waiting battle by the real time passed (unless
 /// paused), and refresh the view. Returns whether a battle waits, in which
 /// case the economy's clock holds.
 pub fn run(world: &mut World, real_secs: f32, paused: bool) -> bool {
-    let (commands, resolve, start) = {
+    let (commands, resolve, start, parley) = {
         let mut live = world.resource_mut::<LiveBattle>();
         (
             std::mem::take(&mut live.commands),
             std::mem::take(&mut live.resolve),
             std::mem::take(&mut live.start),
+            std::mem::take(&mut live.parley),
         )
     };
     if start {
         war::start_live_battle(world);
+    }
+    for said in parley {
+        if let Err(e) = war::parley_live_battle(world, said) {
+            warn!("parley: {e}");
+        }
     }
     for (squad, command) in commands {
         if let Err(e) = war::command_live_battle(world, squad, command) {
@@ -209,6 +219,10 @@ pub struct SquadRows;
 #[derive(Component)]
 pub struct StanceRows;
 
+/// Where the Parley panel goes (`sim_core::parley::ParleyView`).
+#[derive(Component)]
+pub struct ParleyRows;
+
 #[derive(Component, Clone, Debug, PartialEq)]
 pub enum BattleAction {
     /// A squad's orders, carried out in turn.
@@ -221,6 +235,8 @@ pub enum BattleAction {
     ClearQueue,
     Look,
     FightOut,
+    /// Talks with the other side.
+    Parley(Parley),
 }
 
 /// A button for what the squad does now (its order, or its formation).
@@ -288,7 +304,16 @@ pub fn spawn_battle_panel(mut commands: Commands) {
             .with_children(|r| {
                 spawn_button(r, "Look at the field", BattleAction::Look, false);
                 spawn_button(r, "Fight it out", BattleAction::FightOut, false);
+                spawn_button(r, "Parley", BattleAction::Parley(Parley::Open), false);
             });
+            p.spawn((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    margin: UiRect::vertical(Val::Px(4.0)),
+                    ..default()
+                },
+                ParleyRows,
+            ));
             p.spawn((
                 Node {
                     flex_direction: FlexDirection::Column,
@@ -412,17 +437,78 @@ pub fn update_battle_panel(
     mut layout: Local<Option<Layout>>,
     controls: Res<BattleControls>,
     mut stance_layout: Local<Option<StanceLayout>>,
+    parley_rows: Single<Entity, With<ParleyRows>>,
+    mut parley_layout: Local<Option<Option<sim_core::parley::ParleyView>>>,
 ) {
     let Some(v) = &live.view else {
         root.set_if_neq(Visibility::Hidden);
         if layout.is_some() {
             commands.entity(*rows).despawn_children();
             commands.entity(*stance_rows).despawn_children();
+            commands.entity(*parley_rows).despawn_children();
             *layout = None;
             *stance_layout = None;
+            *parley_layout = None;
         }
         return;
     };
+    // Talks: the other side's offer, and the player's terms with the other
+    // side's likely answer (war-ideas.md, idea 4).
+    if parley_layout.as_ref() != Some(&v.parley) {
+        commands.entity(*parley_rows).despawn_children();
+        if let Some(pv) = &v.parley {
+            commands.entity(*parley_rows).with_children(|p| {
+                p.spawn((
+                    Text::new(pv.heading()),
+                    font(13.0),
+                    TextColor(Color::srgb(1.0, 0.92, 0.7)),
+                ));
+                if let Some(last) = &pv.last {
+                    p.spawn((Text::new(last.clone()), font(12.0)));
+                }
+                if let Some(o) = &pv.ai_offer {
+                    p.spawn((Text::new(pv.offer_line(o)), font(12.0)));
+                    p.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        ..default()
+                    })
+                    .with_children(|r| {
+                        spawn_button(
+                            r,
+                            "Accept",
+                            BattleAction::Parley(Parley::Answer(true)),
+                            false,
+                        );
+                        spawn_button(
+                            r,
+                            "Refuse",
+                            BattleAction::Parley(Parley::Answer(false)),
+                            false,
+                        );
+                    });
+                }
+                p.spawn((Text::new("Offer:"), font(12.0)));
+                p.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
+                    ..default()
+                })
+                .with_children(|r| {
+                    for o in &pv.offers {
+                        let label = sim_core::parley::ParleyView::row(o);
+                        spawn_button(
+                            r,
+                            &label,
+                            BattleAction::Parley(Parley::Offer(o.term)),
+                            o.likely,
+                        );
+                    }
+                    spawn_button(r, "Close", BattleAction::Parley(Parley::Close), false);
+                });
+            });
+        }
+        *parley_layout = Some(v.parley.clone());
+    }
     // The selection and its stance.
     let sel = &controls.rts.selection.squads;
     let marks: Vec<bool> = StanceKey::ALL
@@ -485,7 +571,9 @@ pub fn update_battle_panel(
     } else {
         format!("Battle: {town} is attacked")
     };
-    let status = if v.finished {
+    let status = if let (true, Some(t)) = (v.finished, &v.terms) {
+        format!("Ended by terms: {t}.")
+    } else if v.finished {
         match v.winner {
             Some(w) if w == v.player_side => "Victory. The day is yours.".to_string(),
             Some(_) => "Defeat. Your squads fell back.".to_string(),
@@ -604,6 +692,7 @@ pub fn battle_buttons(
                         }
                     }
                     BattleAction::FightOut => live.resolve = true,
+                    BattleAction::Parley(said) => live.parley.push(*said),
                     BattleAction::Look => {
                         if let Some(v) = &live.view {
                             follow.0 = false;
@@ -677,6 +766,8 @@ mod tests {
             gathered: Default::default(),
             conditions: None,
             captains: Vec::new(),
+            parley: None,
+            terms: None,
         }
     }
 

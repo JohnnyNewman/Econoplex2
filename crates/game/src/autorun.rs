@@ -162,7 +162,8 @@ pub fn parse() -> GameArgs {
                      \x20                (the zone and a line dragged in it; with --shot-battle 0),\n\
                      \x20                `queue` (two waypoints queued for each squad, and their paths),\n\
                      \x20                `ride` (the camera rides along with a soldier of yours) or\n\
-                     \x20                `captain` (the pointer on an enemy captain, and the banners)"
+                     \x20                `captain` (the pointer on an enemy captain, and the banners) or\n\
+                     \x20                `parley` (the Parley panel open)"
                 );
                 std::process::exit(0);
             }
@@ -230,6 +231,7 @@ pub fn autoshot(
     mut control: ResMut<SimControl>,
     mut state: ResMut<ShotState>,
     mut exit: MessageWriter<AppExit>,
+    controls: Res<crate::battle_input::BattleControls>,
 ) {
     let Some(path) = &args.shot else {
         return;
@@ -256,8 +258,17 @@ pub fn autoshot(
                 else {
                     return;
                 };
+                // The Parley panel opens first (the sim loop must still run
+                // to open it); the clock stops once it shows.
+                let open = controls.demo == Some(crate::battle_input::Demo::Parley)
+                    && !v.finished
+                    && v.parley.is_none();
                 follow.0 = false;
                 crate::view::look_at(&mut camera, crate::live_battle::look_point(v));
+                if open {
+                    live.parley.push(sim_core::parley::Say::Open);
+                    return;
+                }
                 let z = args.zoom.unwrap_or(crate::live_battle::LOOK_ZOOM);
                 camera.scale = Vec3::new(z, z, 1.0);
                 time.pause();

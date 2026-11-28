@@ -401,10 +401,20 @@ fn open_battle(
     }
     let theirs = crate::war_finance::fighting(&towns.0[t], true);
     let seed = rng.random::<u64>();
-    let (won, fallen_a, fallen_t, fought) = field_battle(
+    // Fought out, with no talks (`parley.rs`).
+    let mut params = params.clone();
+    params.0.parley.ai.enabled = false;
+    let talks = (
+        [
+            crate::parley::Economy::of(towns, a, store, db, &params),
+            crate::parley::Economy::of(towns, t, store, db, &params),
+        ],
+        [0.0, 0.0],
+    );
+    let (won, fallen_a, fallen_t, fought, _) = field_battle(
         store,
         db,
-        params,
+        &params,
         fight,
         gear_defs,
         soldiers,
@@ -414,10 +424,11 @@ fn open_battle(
         crate::battle::Field::default(),
         [towns.0[a].policy.doctrine, towns.0[t].policy.doctrine],
         seed,
+        talks,
         None,
     );
     if let Some((b, groups)) = &fought {
-        crate::war_finance::after_battle(b, groups, towns, [a, t], params);
+        crate::war_finance::after_battle(b, groups, towns, [a, t], &params);
     }
     towns.0[a].war.fallen += fallen_a;
     towns.0[t].war.fallen += fallen_t;

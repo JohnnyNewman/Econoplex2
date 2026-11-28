@@ -10,7 +10,7 @@
 //!     [--no-ui] [--no-lod] [--lod-view] [--fps] [--render-scale F] [--shot FILE] [--quit-after S] [--select ID]
 //!     [--weather clear|cloudy|rain|storm|snow|fog] [--season spring|summer|autumn|winter]
 //!     [--preset FILE] [--set PATH=VALUE]... [--order TEXT]... [--shot-battle S] [--battle LINEUP]
-//!     [--rts-demo ghost|overlay|deploy|queue|inspect|ride|captain]
+//!     [--rts-demo ghost|overlay|deploy|queue|inspect|ride|captain|parley]
 //!
 //! `--preset` and `--set` change models.ron for this run, as in the CLI (e.g.
 //! `--set battle.model=Soldiers`). `--battle` fights a line-up (as
@@ -820,6 +820,7 @@ fn shoot(
     mut cameras: Query<&mut camera::WorldCamera>,
     mut state: Local<Shot>,
     mut exit: MessageWriter<AppExit>,
+    controls: Option<Res<battle_input::BattleControls>>,
 ) {
     let Some(path) = &args.0 else { return };
     if let Some(s) = args.1.filter(|_| state.frames == 0) {
@@ -850,6 +851,10 @@ fn shoot(
             };
             for mut cam in &mut cameras {
                 battles::look_at_field(&mut cam, &v, &world.terrain, 20.0);
+            }
+            let parley = controls.is_some_and(|c| c.demo == Some(battle_input::Demo::Parley));
+            if parley && !v.finished {
+                live.parley(sim_core::parley::Say::Open);
             }
             // The battle steps on the simulation's thread: hold it there too,
             // or it is over (and the next one may wait) by the shot.

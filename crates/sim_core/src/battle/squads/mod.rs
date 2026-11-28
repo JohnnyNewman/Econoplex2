@@ -232,6 +232,9 @@ impl Model for SquadBattle {
     fn params(&self) -> &BattleParams {
         &self.params
     }
+    fn params_mut(&mut self) -> &mut BattleParams {
+        &mut self.params
+    }
     fn field(&self) -> &Field {
         &self.field
     }

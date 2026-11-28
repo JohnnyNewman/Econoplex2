@@ -39,6 +39,7 @@ use sim_core::battle::{
     Command, Condition, FighterState, FrameSoldier, LiveView, Order, Replay, ReplaySquad,
     SquadState,
 };
+use sim_core::parley::Say;
 
 pub struct BattlesPlugin;
 
@@ -741,7 +742,9 @@ fn battle_panel(
         .resizable(false)
         .collapsible(false)
         .show(ctx, |ui| {
-            if v.finished {
+            if let (true, Some(t)) = (v.finished, &v.terms) {
+                ui.label(format!("Ended by terms: {t}."));
+            } else if v.finished {
                 ui.label(match v.winner {
                     Some(w) if w == v.player_side => "Victory. The day is yours.",
                     Some(_) => "Defeat. Your squads fell back.",
@@ -768,7 +771,42 @@ fn battle_panel(
                 if !v.finished && ui.button("Fight it out").clicked() {
                     live.resolve_battle();
                 }
+                if !v.finished && v.parley.is_none() && ui.button("Parley").clicked() {
+                    live.parley(Say::Open);
+                }
             });
+            // Talks: the other side's offer, and the player's terms with
+            // the other side's likely answer (war-ideas.md, idea 4).
+            if let Some(pv) = &v.parley {
+                ui.separator();
+                ui.strong(pv.heading());
+                if let Some(last) = &pv.last {
+                    ui.label(last);
+                }
+                if let Some(o) = &pv.ai_offer {
+                    ui.label(pv.offer_line(o));
+                    ui.horizontal(|ui| {
+                        if ui.button("Accept").clicked() {
+                            live.parley(Say::Answer(true));
+                        }
+                        if ui.button("Refuse").clicked() {
+                            live.parley(Say::Answer(false));
+                        }
+                    });
+                }
+                ui.label("Offer:");
+                ui.horizontal_wrapped(|ui| {
+                    for o in &pv.offers {
+                        let label = sim_core::parley::ParleyView::row(o);
+                        if ui.selectable_label(o.likely, label).clicked() {
+                            live.parley(Say::Offer(o.term));
+                        }
+                    }
+                    if ui.button("Close").clicked() {
+                        live.parley(Say::Close);
+                    }
+                });
+            }
             ui.separator();
             // The selection and its stance.
             if sel.is_empty() {

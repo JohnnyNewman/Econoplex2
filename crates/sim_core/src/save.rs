@@ -42,10 +42,11 @@ use std::path::Path;
 /// ledger's coin-exchanged flow (30 flows). 18: the price of battles
 /// (war idea 2). 19: town walls (`Town::walls`, `Policy::walls`, the war
 /// tallies' wall pieces and cost). 20: war finance
-/// (`Town::finance`) and the ledger's war-bond flows (32 flows). 21:
+/// (`Town::finance`) and the ledger's war-bond flows (32 flows). 21: talks
+/// in battle (`Town::talks`: tribute owed by terms, and tallies). 22:
 /// sieges (`Raid::siege`, `Policy::siege`, `Policy::sally`, the war
 /// tallies' sieges).
-pub const SAVE_VERSION: u32 = 21;
+pub const SAVE_VERSION: u32 = 22;
 
 /// One simulation entity and its components.
 #[derive(Serialize, Deserialize)]
