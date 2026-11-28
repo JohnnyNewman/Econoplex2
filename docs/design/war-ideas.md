@@ -159,6 +159,41 @@ wavers. A ruler can lead in person, which is a big bonus and a big risk.
 - **Builds on:** soldier-model morale (it is per soldier, so a morale aura
   is natural), and rulers.
 - **Size:** medium.
+- **Built** (`battle/captains.rs`, `systems/military/captains.rs`):
+  - **Who.** Each side gets a captain per `per` fighters (25), rounded up,
+    at most one per squad: its best fighters still able to fight. In a
+    raid, best means most battles fought, then most skill
+    (`store.battles`). In a line-up it means battles survived, then skill.
+    A battle's snapshot keeps its captains, so the forecast fights with
+    them.
+  - **Aura.** Each second, everyone of a captain's side within `radius`
+    (25 m) gets `aura` (0.008) morale back, up to the morale they came
+    with, even while fighting. On the soldier model this is per soldier.
+    On the squad model it applies to squads whose centre is within reach
+    of the captain's squad. It is a rate, scaled by each model's step.
+  - **Fall.** When a captain goes down or is taken, everyone of their
+    side within `shock_radius` (30 m) loses `shock` (0.15) morale at once,
+    the steadier less. The line wavers.
+  - **A ruler in person.** A town's doctrine can have its ruler lead its
+    force (governance: "ruler: stays home / leads in person"; the order
+    `doctrine <town> <posture> <prisoners> lead`). No ruler is modelled as
+    a person yet, so the side's best fighter leads as its ruler. Their
+    aura is twice a captain's and reaches 1.5 times as far. If they fall,
+    their whole side loses `ruler_shock` (0.3) morale. If they are killed
+    or taken, their town pays: its people lose `ruler_unrest` (0.15)
+    happiness, the towns it ruled go free in the turmoil (each counting a
+    revolt), and it counts `war.rulers_lost`.
+  - **What it does.** In a line-up of 25 swordsmen against 35 (12 seeds),
+    one near-unkillable captain keeps the 25 in the fight longer: about
+    4% on the squad model and about 23% on the soldier model. A ruler
+    keeps them longer still (about 26% and 30%). A captain who falls to
+    the first blow breaks them sooner than no captain at all, and a ruler
+    who falls sooner still.
+  - **Shown.** Both clients draw a banner over each commander still in
+    the fight, in their side's colour, and a ruler's in gold. The pointer
+    on one names them by rank: "Captain Mara, baker, 5 battles". The
+    matchup tests and the weather tests fight without captains, so as to
+    measure only what they test.
 
 ## 7. Weather and terrain that bite
 
@@ -178,12 +213,15 @@ can see.
     - dark: 1 at night, 0.3 at dawn and dusk.
   - **The effects.** The strengths are content (`battle.weather` in
     models.ron). Each is a share at the worst of its condition:
-    - rain: bows shoot 30% slower, arrows lose 1.5 attack bonus, and from
-      0.75 rain on every shot is at disadvantage (two d20, the lower);
+    - rain: bows shoot 40% slower and arrows lose 0.25 attack bonus, both
+      growing with the square of the rain (a drizzle hardly matters).
+      `heavy_rain` can also put every shot at disadvantage (two d20, the
+      lower) from some rain on, but it is off (above 1): stacked on the
+      rest, it left bows useless;
     - mud: men lose 25% of their speed, horses 55%, and a charge 70% of
       its extra damage;
     - snow: everyone loses 15% of their speed;
-    - night: bows lose 40% of their range, and shots past 50 m are at
+    - night: bows lose 15% of their range, and shots past 100 m are at
       disadvantage once it is at least half dark.
   - **On both models.** The models read the effective numbers through
     `BattleParams` (`paces`, `charge`, `shot_rate`, `shot_range`,
@@ -191,12 +229,14 @@ can see.
     the models integrate over their step, so a battle in mud comes out the
     same at any step (tested). A forecast's snapshot carries the conditions
     with the battle's parameters.
-  - **What it does.** Rain or night turn archers against swordsmen from a
-    loss of 7 swordsmen a battle to almost none. Mud holds horse archers
-    back from spearmen (fewer brought down, more time), and lets archers
-    shoot longer at men wading towards them. Snow draws a battle out.
+  - **What it does.** Archers are hampered, not useless. Against
+    swordsmen they bring down about 80% of their dry losses in half rain,
+    40-50% in full rain, and about 45% at night, on both models (100
+    seeds). Mud holds horse archers back from spearmen (fewer brought
+    down, more time), and lets archers shoot longer at men wading towards
+    them. Snow draws a battle out.
   - **Shown.** Both clients' battle panels say the conditions under the
-    status, for example "Rain: bows at disadvantage, mud: horses slowed,
+    status, for example "Rain: bows slowed, mud: horses slowed,
     charges blunted", and the forecast box counts with them ("In the
     weather: ..."). `econoplex-sim` names them for each battle in its
     Battles section, and `--battle` takes them from
@@ -217,6 +257,30 @@ In 3D, follow one soldier at eye level through the fight. It's mostly for show
 
 - **Builds on:** per-soldier live positions and the 3D camera.
 - **Size:** small.
+- **Built** (`battle/ride.rs`, shared; game3d and game `ride.rs`):
+  - **Who.** `J`, or the button on the card while a squad of yours is
+    selected, rides with the soldier of yours under the
+    pointer, else the one nearest the middle of the first selected squad
+    (`Ride::start`).
+  - **Following.** Each frame `Ride::follow` checks they are still in the
+    fight (on their feet or running, not down or fled). When they fall the
+    ride goes on with the comrade nearest them, of their squad if one is
+    left, else of their side; with nobody left, or once the battle has
+    left the field, the ride is over. `Ride::eye` gives where their eyes are and the way
+    they look: the soldier themself on the soldier model, the middle of
+    their squad looking along its front on the squad model.
+  - **3D.** The camera eases down from the strategy view to their
+    figure's eyes (higher on a horse), a little ahead of its head and
+    looking their way, and eases on to the next comrade when one falls. While
+    riding, the near plane comes in and the tilt-shift blur is off. `J`
+    again or "Back to the field" gives back the strategy camera, looking
+    at where the ride ended.
+  - **2D.** The camera closes in on the rider, keeps them in the middle,
+    and rings them with a line the way they face.
+  - **The card** (`Ride::card`), above the price ticker in 3D and at
+    the lower right in 2D: "Riding with Mara, baker, 3 battles", their squad and hit
+    points (and "running" when they run), and who fell before them.
+  - `--rts-demo ride` starts a ride by itself, for screenshots.
 
 ## 10. Town walls and gates
 

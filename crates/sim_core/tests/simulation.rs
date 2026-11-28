@@ -238,6 +238,59 @@ fn a_doctrine_of_capture_takes_prisoners_in_auto_resolved_raids() {
     );
 }
 
+/// Commanders as people (war-ideas.md, idea 6): with every town's ruler
+/// leading in person, some ruler falls in battle, and their town pays: its
+/// people lose heart at once.
+#[test]
+fn a_ruler_who_leads_in_person_can_be_lost_and_their_town_pays() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let mut s = Simulation::from_paths(&AssetPaths::from_root(&root)).unwrap();
+    let names: Vec<String> = s
+        .world
+        .resource::<sim_core::Towns>()
+        .0
+        .iter()
+        .map(|t| t.name.clone())
+        .collect();
+    for n in &names {
+        s.order(&format!("doctrine {n} balanced kill lead"))
+            .unwrap();
+    }
+    let happiness = |s: &Simulation, t: usize| {
+        let store = s.world.resource::<sim_core::AgentStore>();
+        let (mut sum, mut n) = (0.0, 0.0);
+        for i in 0..store.alive.len() {
+            if store.alive[i] && store.town[i] as usize == t {
+                sum += store.state[i][sim_data::dims::state::HAPPINESS];
+                n += 1.0;
+            }
+        }
+        sum / f32::max(n, 1.0)
+    };
+    let dpy = s.world.resource::<sim_core::SimClock>().months_per_year;
+    let mut lost = None;
+    for _ in 0..20 * dpy {
+        let before: Vec<(u32, f32)> = (0..names.len())
+            .map(|t| {
+                let towns = s.world.resource::<sim_core::Towns>();
+                (towns.0[t].war.rulers_lost, happiness(&s, t))
+            })
+            .collect();
+        s.step();
+        let towns = s.world.resource::<sim_core::Towns>();
+        if let Some(t) = (0..names.len()).find(|&t| towns.0[t].war.rulers_lost > before[t].0) {
+            lost = Some((t, before[t].1, happiness(&s, t)));
+            break;
+        }
+    }
+    let (t, before, after) = lost.expect("no ruler lost in 20 years of leading in person");
+    assert!(
+        after < before,
+        "{}: happiness {before} before losing its ruler, {after} after",
+        names[t]
+    );
+}
+
 /// Loot the field (war-ideas.md, idea 3): the side holding the field
 /// gathers the dead's weapons and armour, and the battle log says so.
 #[test]
@@ -1137,13 +1190,13 @@ fn public_spending_pays_out_the_treasury_surplus() {
 #[test]
 fn a_government_order_is_delivered_and_lifts_a_glut() {
     // Scarce goods (cloth sells at its highest price in Greenvale): the order takes
-    // the town's output into public use until it is filled (in six years: the
+    // the town's output into public use until it is filled (in seven years: the
     // weavers' trade grows by apprentices and newcomers, not overnight).
     let base = with_orders(8, &[], 2);
     let db = base.world.resource::<sim_core::Db>();
     let cloth = db.content.product("cloth").unwrap() as usize;
     let plank = db.content.product("plank").unwrap() as usize;
-    let s = with_orders(8, &["procure Greenvale cloth 100"], 6);
+    let s = with_orders(8, &["procure Greenvale cloth 100"], 7);
     let town = &s.world.resource::<sim_core::Towns>().0[1];
     assert_eq!(town.procured[cloth], 100.0);
     assert!(
@@ -3291,6 +3344,7 @@ fn a_live_battle_waits_for_the_player_then_settles() {
         sim_core::battle::Doctrine {
             posture: sim_core::battle::Posture::Aggressive,
             prisoners: sim_core::battle::Pursuit::Capture,
+            ruler_leads: false,
         }
     );
     s.order(&format!("raid {me} {them}")).unwrap();

@@ -424,11 +424,15 @@ vitamins {}",
             });
             // The doctrine its squads fight by, in every battle.
             let (posture, prisoners) = (pol.posture.as_str(), pol.prisoners.as_str());
+            let lead = if pol.ruler == "lead" { "lead" } else { "stay" };
             ui.horizontal(|ui| {
                 ui.label(format!("{:<16}", "doctrine"));
                 for o in ["cautious", "balanced", "aggressive"] {
                     if ui.selectable_label(posture == o, o).clicked() && posture != o {
-                        send(&mut state, format!("doctrine {name} {o} {prisoners}"));
+                        send(
+                            &mut state,
+                            format!("doctrine {name} {o} {prisoners} {lead}"),
+                        );
                     }
                 }
             });
@@ -440,7 +444,19 @@ vitamins {}",
                     ("letgo", "let go"),
                 ] {
                     if ui.selectable_label(prisoners == o, words).clicked() && prisoners != o {
-                        send(&mut state, format!("doctrine {name} {posture} {o}"));
+                        send(&mut state, format!("doctrine {name} {posture} {o} {lead}"));
+                    }
+                }
+            });
+            // Whether the ruler leads the town's force in person (captains).
+            ui.horizontal(|ui| {
+                ui.label(format!("{:<16}", "ruler"));
+                for (o, words) in [("stay", "stays home"), ("lead", "leads in person")] {
+                    if ui.selectable_label(lead == o, words).clicked() && lead != o {
+                        send(
+                            &mut state,
+                            format!("doctrine {name} {posture} {prisoners} {o}"),
+                        );
                     }
                 }
             });

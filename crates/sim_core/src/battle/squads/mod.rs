@@ -130,6 +130,9 @@ pub struct SquadBattle {
     wounds: Vec<(usize, f32)>,
     /// The town's wall (`None`: none on the field).
     ring: Option<crate::battle::walls::Ring>,
+    /// Each commander (`captains.rs`): squad, place, rank, and whether they
+    /// were still in the fight after the last step.
+    captains: Vec<(usize, usize, Rank, bool)>,
 }
 
 impl SquadBattle {
@@ -174,8 +177,13 @@ impl SquadBattle {
             }
         }
         let ring = crate::battle::walls::Ring::of(&field);
+        let captains = captains::roster(&squads.iter().map(|s| s.spec.clone()).collect::<Vec<_>>())
+            .into_iter()
+            .map(|(q, k, r)| (q, k, r, squads[q].spec.members[k].fights()))
+            .collect();
         Self {
             ring,
+            captains,
             params,
             nav,
             field,

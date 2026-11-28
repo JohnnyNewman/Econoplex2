@@ -329,10 +329,13 @@ pub struct LiveView {
     #[serde(default)]
     pub gathered: Gathered,
     /// The weather, ground and light it is fought in, in words ("Rain:
-    /// bows at disadvantage, mud: horses slowed, ..."); `None` in fair
+    /// bows slowed, mud: horses slowed, ..."); `None` in fair
     /// weather (`weather.rs`).
     #[serde(default)]
     pub conditions: Option<String>,
+    /// Each side's commanders: squad, place and rank (`captains.rs`).
+    #[serde(default)]
+    pub captains: Vec<(usize, usize, super::Rank)>,
 }
 
 /// How a soldier is, as the clients draw them.

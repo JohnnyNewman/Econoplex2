@@ -676,6 +676,7 @@ mod tests {
             lost: Vec::new(),
             gathered: Default::default(),
             conditions: None,
+            captains: Vec::new(),
         }
     }
 

@@ -122,6 +122,39 @@ fn rain_spares_the_men_on_the_wall() {
     }
 }
 
+/// The defenders' mean seconds until a squad of theirs breaks (or the
+/// battle ends), with member 0 of their first squad made `rank`.
+fn defenders_hold(model: BattleModel, rank: captains::Rank, seeds: u64) -> f32 {
+    let mut sum = 0.0;
+    for seed in 0..seeds {
+        let lineup = "swordsmen*40,swordsmen*40 vs walled town swordsmen*30";
+        let (field, mut specs) = parse_lineup(lineup).unwrap();
+        let q = specs.iter().position(|s| s.side == 1).unwrap();
+        specs[q].members[0].rank = rank;
+        specs[q].members[0].health = 100.0;
+        let mut p = params(model);
+        p.captains.per = 0.0;
+        let r = Battle::new(p, field, specs, seed).run();
+        let broke = r
+            .events
+            .iter()
+            .find(|e| matches!(e.kind, EventKind::Routing(i) if i == q));
+        sum += broke.map_or(r.seconds, |e| e.t);
+    }
+    sum / seeds as f32
+}
+
+/// A captain on the wall heartens the men beside them there as on the
+/// open field: the defenders hold longer, on both models.
+#[test]
+fn a_captain_on_the_wall_holds_it_longer() {
+    for model in [BattleModel::Squads, BattleModel::Soldiers] {
+        let none = defenders_hold(model, captains::Rank::Soldier, 12);
+        let captain = defenders_hold(model, captains::Rank::Captain, 12);
+        assert!(captain > none, "{model:?}: {captain} vs {none}");
+    }
+}
+
 /// A blunt weapon batters a wall faster than a spear.
 #[test]
 fn maces_batter_faster_than_spears() {

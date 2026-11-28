@@ -127,6 +127,7 @@ pub(super) fn battle(
         towns.0[d].walls.after_battle(d, b.walls());
     }
     if let Some((b, groups)) = &fought {
+        super::captains::ruler_fate(b, groups, towns, store, params, [attacker, d]);
         take_prisoners(commands, raid, attacker, towns, store, rng, b, groups);
         // The dead's kit, for the side holding the field (loot.rs).
         let def_of = |e: Entity| gear_defs.get(e).ok().map(|p| p.def);
@@ -557,6 +558,7 @@ pub(super) fn setup_field_battle(
                         fatigue: store.state[k][state::FATIGUE].clamp(0.0, 1.0),
                         kit,
                         captured: false,
+                        rank: crate::battle::Rank::Soldier,
                     }
                 })
                 .collect();
@@ -592,6 +594,10 @@ pub(super) fn setup_field_battle(
             }
         })
         .collect();
+    let mut specs = specs;
+    let groups_of: Vec<(u8, Vec<u32>)> = groups.iter().map(|(k, p)| (k.0, p.clone())).collect();
+    let leads = doctrines.map(|d| d.ruler_leads);
+    super::captains::appoint(&mut specs, &groups_of, store, params, leads);
     if !specs.iter().any(|s| s.side == 0) {
         return Setup::Decided(false);
     }
@@ -610,10 +616,7 @@ pub(super) fn setup_field_battle(
     for (side, doctrine) in doctrines.into_iter().enumerate() {
         b.set_doctrine(side as u8, doctrine);
     }
-    Setup::Battle(
-        Box::new(b),
-        groups.into_iter().map(|(k, p)| (k.0, p)).collect(),
-    )
+    Setup::Battle(Box::new(b), groups_of)
 }
 
 /// Health after a field battle goes back to the people: the dead (killed

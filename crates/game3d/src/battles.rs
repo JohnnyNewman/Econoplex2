@@ -363,7 +363,7 @@ impl Geo {
     }
 
     /// A direction on the field as a 3D direction (unit, level).
-    fn dir_3d(&self, (dx, dy): (f32, f32)) -> Vec3 {
+    pub(crate) fn dir_3d(&self, (dx, dy): (f32, f32)) -> Vec3 {
         let (fx, fy) = self.facing;
         let (mx, my) = (fx * dx - fy * dy, fy * dx + fx * dy);
         Vec3::new(mx, 0.0, -my).normalize_or(Vec3::X)

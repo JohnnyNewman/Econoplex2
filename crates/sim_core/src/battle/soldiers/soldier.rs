@@ -350,6 +350,11 @@ impl SoldierBattle {
                 dm += sp.leader_regen * dt;
             }
         }
+        // A captain within reach steadies them, even in the fight.
+        if man.morale < man.start_morale && man.state.in_line() {
+            let lift = self.aura(man.pos, man.squad as usize) * dt;
+            dm += lift.min(man.start_morale - man.morale);
+        }
         dm
     }
 

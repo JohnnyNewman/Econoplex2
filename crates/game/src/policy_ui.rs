@@ -98,6 +98,8 @@ pub enum Action {
     /// The doctrine's posture, then its prisoner policy, each in turn.
     Posture,
     Prisoners,
+    /// The ruler leading in person, or staying home.
+    Ruler,
     RaidTarget(i32),
     Raid,
     BuildType(i32),
@@ -283,7 +285,8 @@ pub fn spawn_policy_panel(
             row(p, "Doctrine", &|r| {
                 button(r, "posture", Action::Posture);
                 button(r, "prisoners", Action::Prisoners);
-                value(r, Field::Doctrine, 200.0);
+                button(r, "ruler", Action::Ruler);
+                value(r, Field::Doctrine, 260.0);
             });
             row(p, "Raid", &|r| {
                 button(r, "<", Action::RaidTarget(-1));
@@ -416,6 +419,10 @@ pub fn policy_buttons(
                     Action::Prisoners => Some(Order::Doctrine {
                         town,
                         doctrine: policy.doctrine.next_prisoners(),
+                    }),
+                    Action::Ruler => Some(Order::Doctrine {
+                        town,
+                        doctrine: policy.doctrine.toggle_ruler(),
                     }),
                     Action::RaidTarget(d) => {
                         cursor.raid_target = step(cursor.raid_target, d, others.len() as i32);
@@ -998,6 +1005,10 @@ mod tests {
                     one(&orders),
                     Order::Doctrine { doctrine, .. }
                         if doctrine.prisoners == sim_core::battle::Pursuit::Capture
+                )),
+                Action::Ruler => assert!(matches!(
+                    one(&orders),
+                    Order::Doctrine { doctrine, .. } if doctrine.ruler_leads
                 )),
                 Action::WealthTax(_) => assert!(matches!(
                     one(&orders),

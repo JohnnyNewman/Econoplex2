@@ -6,9 +6,15 @@ use rayon::prelude::*;
 
 const MODELS: [BattleModel; 2] = [BattleModel::Squads, BattleModel::Soldiers];
 
+/// The matchups are measured without captains, whose aura and fall
+/// would blur them (`captains.rs` has its own tests).
 pub(super) fn params(model: BattleModel) -> BattleParams {
     BattleParams {
         model,
+        captains: CaptainParams {
+            per: 0.0,
+            ..CaptainParams::default()
+        },
         ..BattleParams::default()
     }
 }

@@ -125,6 +125,7 @@ impl SquadBattle {
 
         // 5. Morale and state.
         let dt = self.params.dt;
+        let (lift, shake) = self.command();
         let mut news = Vec::new();
         for (i, &before) in alive0.iter().enumerate() {
             let p = &self.params;
@@ -150,7 +151,11 @@ impl SquadBattle {
             } else {
                 s.quiet = 0.0;
             }
-            s.morale = (s.morale - dm).max(0.0);
+            s.morale = (s.morale - dm - shake[i] * steady).max(0.0);
+            let start = s.spec.morale.clamp(0.0, 1.0);
+            if s.state == SquadState::Fighting && s.morale < start {
+                s.morale = (s.morale + lift[i] * dt).min(start);
+            }
             if s.quiet > 10.0 && s.state == SquadState::Fighting {
                 s.morale = (s.morale + p.morale_regen * dt).min(s.spec.morale.max(s.morale));
             }
@@ -183,6 +188,39 @@ impl SquadBattle {
             }
         }
         self.t += dt;
+    }
+
+    /// The captains' work this step (`captains.rs`): each squad's morale per
+    /// second from the aura of the nearest-reaching captain of its side,
+    /// and the morale it loses to captains who fell this step.
+    fn command(&mut self) -> (Vec<f32>, Vec<f32>) {
+        let n = self.squads.len();
+        let (mut lift, mut shake) = (vec![0.0f32; n], vec![0.0f32; n]);
+        let mut captains = std::mem::take(&mut self.captains);
+        let cp = &self.params.captains;
+        for c in &mut captains {
+            let (q, k, rank) = (c.0, c.1, c.2);
+            let me = &self.squads[q];
+            let up = me.spec.members[k].fights();
+            let side = me.spec.side;
+            let (aura, reach) = cp.aura_of(rank);
+            let (shock, shock_reach) = cp.shock_of(rank);
+            for (j, s) in self.squads.iter().enumerate() {
+                if s.spec.side != side || !s.on_field() {
+                    continue;
+                }
+                let d = self.dist(q, j);
+                if up && me.fighting() && s.fighting() && d <= reach {
+                    lift[j] = lift[j].max(aura);
+                }
+                if c.3 && !up && d <= shock_reach {
+                    shake[j] += shock;
+                }
+            }
+            c.3 = up;
+        }
+        self.captains = captains;
+        (lift, shake)
     }
 
     /// Proficiency, exhaustion and discipline from the members still

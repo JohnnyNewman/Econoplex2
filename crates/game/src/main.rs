@@ -18,12 +18,14 @@ mod autorun;
 mod battle_input;
 mod battle_price;
 mod battles;
+mod captains;
 mod economy_ui;
 mod forecast;
 mod hud;
 mod live_battle;
 mod policy_ui;
 mod reports;
+mod ride;
 mod saving;
 mod seasons;
 mod terrain_view;
@@ -101,6 +103,8 @@ fn main() {
     // The button state the panels read (Bevy 0.20 UI widgets are part of
     // DefaultPlugins with the bevy_ui_widgets feature).
     .add_plugins(forecast::ForecastPlugin)
+    .add_plugins(ride::RidePlugin)
+    .add_plugins(captains::CaptainsPlugin)
     .add_systems(PreUpdate, ui_compat::update_interaction)
     .add_systems(
         PreUpdate,

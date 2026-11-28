@@ -105,6 +105,11 @@ pub enum Posture {
 pub struct Doctrine {
     pub posture: Posture,
     pub prisoners: Pursuit,
+    /// The town's ruler leads its force in person (`captains.rs`): a bigger
+    /// aura and a bigger shock if they fall, and the town pays if they are
+    /// killed or taken.
+    #[serde(default)]
+    pub ruler_leads: bool,
 }
 
 impl Doctrine {
@@ -128,9 +133,18 @@ impl Doctrine {
         };
         Self { prisoners, ..self }
     }
+
+    /// The ruler leading in person, or staying home, the other way round.
+    pub fn toggle_ruler(self) -> Self {
+        Self {
+            ruler_leads: !self.ruler_leads,
+            ..self
+        }
+    }
 }
 
-/// A doctrine in words, e.g. "doctrine cautious, take prisoners".
+/// A doctrine in words, e.g. "doctrine cautious, take prisoners" (and
+/// ", ruler leads" when the ruler leads in person).
 pub fn doctrine_words(d: Doctrine) -> String {
     let posture = match d.posture {
         Posture::Cautious => "cautious",
@@ -142,7 +156,8 @@ pub fn doctrine_words(d: Doctrine) -> String {
         Pursuit::Capture => "take prisoners",
         Pursuit::LetGo => "let runners go",
     };
-    format!("doctrine {posture}, {prisoners}")
+    let lead = if d.ruler_leads { ", ruler leads" } else { "" };
+    format!("doctrine {posture}, {prisoners}{lead}")
 }
 
 /// What the player tells one squad of the live battle.
