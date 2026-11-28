@@ -192,13 +192,14 @@ Battles can end without a massacre.
     Battles section says which battles ended by terms, and the batch
     table has a "terms" column.
   - **Measured.** Over 16 seeds and 30 years (main first, then with
-    this): 13.1 of 66.9 raids a run end by terms, so 71% of raids are won
-    outright against 86%. Fewer die (272 against 347 fallen) and fewer
-    are carried off (252 captives against 311), while conquests stay the
-    same (10.9 against 11.0), some of them now towns given up. The
-    population ends at 2442 against 2302. The health bands hold: the
-    end-of-winter reserve is 5.3 months against 5.5 (± 0.9 and 0.6
-    between seeds), and happiness is 0.35 on both.
+    this): 13.9 of 68.0 raids a run end by terms, so 72% of raids are won
+    outright against 85%. Fewer die (283 against 331 fallen) and fewer
+    are carried off (264 captives against 296). Conquests are about the
+    same (11.9 against 10.1, within the spread between seeds), some of
+    them now towns given up. The population ends at 2440 against 2339.
+    The health bands hold: the end-of-winter reserve is 5.4 months
+    against 5.6 (± 0.8 and 0.9 between seeds), and happiness is 0.35 on
+    both.
 
 ## 5. Sieges through the economy
 
