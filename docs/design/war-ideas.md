@@ -1,8 +1,8 @@
 # War ideas for later
 
-Nils approved these on 2026-11-27 as the backlog for war and battles. Town
-walls (10) are built; the others are not yet. They come after battle controls B and buildings as
-obstacles (see `battle-per-soldier.md`). Most of them only work because every
+Nils approved these on 2026-11-27 as the backlog for war and battles. All
+of them are now built, each with its own "Built" notes below. They came after
+battle controls B and buildings as obstacles (see `battle-per-soldier.md`). Most of them only work because every
 soldier is a townsperson in a real economy; that is what should make
 Econoplex's wars play differently from other RTS games.
 
@@ -210,6 +210,67 @@ starves.
 - **Builds on:** town walls (below), caravans, granaries, building materials
   and per-ruler exchange rates.
 - **Size:** large.
+- **Built** (`siege.rs`; parameters in `siege` in models.ron; carried out
+  in `systems/military/siege.rs`, with a raid's `siege` field, save version
+  22):
+  - **Laying a siege.** A raid that reaches a town with
+    `min_wall` (75%) of its ring standing may sit down outside instead of
+    storming. It stops there; the siege runs each step until the town gives
+    up, the besiegers storm, or they go home. Only one town besieges a town
+    at a time: other raids turn back, and the planner does not pick it.
+  - **Caravans are cut.** No caravan runs to or from a besieged town, it
+    buys no food abroad, and its workers stay inside the walls (nature
+    sites outside the ring are left).
+  - **Hunger.** The town eats what it holds through the food and nutrition
+    systems as before. Its hunger is the share of residents starving,
+    smoothed over `hunger_days` (3). At `surrender_at` (0.3) it gives up
+    and is conquered.
+  - **Coin and trust.** A besieged town's coin aims `coin_hunger` (0.5)
+    lower at full hunger, on top of trust, and its citizens lose
+    `trust_hunger` (0.02) of trust a day at full hunger.
+  - **Siege works.** The camp builds, in turn, a camp (20 wood, 10 thatch,
+    2 days), a ram (6 beams, 10 wood, 4 days) and ladders (15 wood, 2
+    days), taking the materials from its home town's market. The camp
+    saves `camp_saves` (half) of the camp pay. The ram batters
+    `ram_batter` (25) hit points a day off the weakest standing piece of
+    wall. Ladders take `ladders_cut` (half) off the wall's cover and
+    higher ground when the camp storms.
+  - **Upkeep.** Each besieger costs `camp_pay` (half) a soldier's pay a
+    day on top, from the home treasury. A supply train keeps
+    `supply_days` (15) of food in the packs from home. When home cannot
+    feed the camp, the besiegers go home.
+  - **Relief and sallies.** An ally of the town with `relief_ratio` (1)
+    times the besiegers at home marches to relieve it. A relieving army
+    and a garrison that sallies (when ordered, when it has `sally_ratio`
+    (1.2) times the besiegers, or once `sally_hunger` (0.15) hungry) fight
+    the camp in the open field. These battles are auto-resolved, without
+    talks.
+  - **The AI.** Each town's raids have a siege stance: auto, starve, storm
+    or leave. On auto, a raid at a walled town storms an open breach. It
+    besieges when the town's food lasts at most `starve_within` (120) days
+    and its home can feed the camp as long. It goes home when it is weaker
+    than `leave_below` (0.8) of the town, and otherwise storms. Once the
+    siege is laid, it storms a breach unless the town will starve within
+    `starve_soon` (20) days. After `max_days` (150), it storms if it is
+    stronger and goes home if not.
+  - **Player controls.** Orders `siege <town> auto|starve|storm|leave`
+    and `sally <town>`. Both clients' governance panels have a "siege"
+    row with the stance, a sally button, and what the town's raids are
+    doing (laying siege, the works, the town's hunger) or who besieges
+    it. The 3D client's `--order DAY:TEXT` gives orders during the
+    `--days` run ahead.
+  - **In `econoplex-sim`.** The event log has "laid siege" and "gave up
+    to a siege". The batch table has "sieges" and "surr" columns (sieges
+    laid and towns that gave up, per run).
+  - **Measured.** Over 16 seeds and 30 years (main first, then with
+    this), 2.9 sieges are laid per run (± 4.5 between seeds). No town
+    gave up to one: towns hold about 100 days of food and keep working
+    the land inside the walls, so a ram breach and a storm end most
+    sieges first. Raids (68.2 and 67.4 a run), raids won (72% and 71%),
+    conquests (11.9 and 12.2) and the fallen (280 and 278) stay within
+    the spread between seeds. The population ends at 2437 and 2426. The
+    health bands hold: starve% is 0.00 on both, the end-of-winter reserve
+    is 5.25 and 5.30 months, and happiness is 0.35 on both.
 
 ## 6. Commanders as people
 

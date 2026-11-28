@@ -65,6 +65,11 @@ fn hide_ui(
     }
 }
 
+/// Panels that start on town `town` (`--focus-town`).
+pub fn panels_on(town: usize) -> impl Resource {
+    Panels { town, ..default() }
+}
+
 /// What the panels have selected.
 #[derive(Resource, Default)]
 struct Panels {

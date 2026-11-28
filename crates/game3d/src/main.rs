@@ -19,7 +19,8 @@
 //!
 //! `--order` gives an order before the first day, as typed in the CLI;
 //! `--order DAY:TEXT` gives it on that day of the `--days` run ahead (as the
-//! CLI's `--order`). With
+//! CLI's `--order`). `--focus-town I` starts the camera and the panels on
+//! town I. With
 //! `--shot FILE --shot-battle S` the screenshot waits for a live battle to have
 //! been fought S battle seconds, and looks at its field (with `--battle`, for
 //! the staged battle's playback to reach S seconds, where its lines meet).
@@ -403,6 +404,7 @@ fn main() {
     .insert_resource(render_scale::AutoScale::new(
         !(fixed_scale || no_auto_scale || shot.is_some() || fps),
     ))
+    .insert_resource(ui::panels_on(args.focus_town))
     .insert_resource(args)
     .insert_resource(ShotPath(shot, shot_battle))
     .insert_resource(QuitAfter(quit_after))
