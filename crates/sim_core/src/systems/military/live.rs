@@ -32,6 +32,10 @@ pub(super) fn prepare_live_battle(
         .filter(|s| !away.contains(s))
         .collect();
     let militia = muster_militia(store, &towns.0[d], &defenders, mp);
+    let hired = [
+        crate::war_finance::fighting(&towns.0[attacker], true),
+        crate::war_finance::fighting(&towns.0[d], false),
+    ];
     let seed = rng.random::<u64>();
     // Fought in the town, among its buildings and houses.
     let (field, at, facing) = crate::layout::battle_field(towns, d, attacker, db, terrain);
@@ -46,6 +50,7 @@ pub(super) fn prepare_live_battle(
         &raid.soldiers,
         &defenders,
         &militia,
+        [&hired[0], &hired[1]],
         [
             towns.0[attacker].policy.doctrine,
             towns.0[d].policy.doctrine,
@@ -55,7 +60,7 @@ pub(super) fn prepare_live_battle(
         return None;
     };
     defenders.extend(militia);
-    let people = fighters(store, db, params, &groups);
+    let people = fighters(store, db, params, &groups, &battle);
     Some(LiveBattle {
         battle: *battle,
         groups,

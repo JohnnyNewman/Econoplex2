@@ -3,7 +3,8 @@
 //! - **Town:** pick a town; population, treasury, ruler, its buildings, and its
 //!   market (stock and price per good). "Look at" moves the camera there.
 //! - **Govern:** the town's levers (taxes, wages, public spending, immigration,
-//!   minting, war), raids and building commissions. Every button sends an order
+//!   minting, war, doctrine, mercenaries and war bonds), raids and building
+//!   commissions. Every button sends an order
 //!   in the CLI's text syntax; the simulation applies it at its next tick, and
 //!   the panel shows the new value once the next snapshot arrives.
 //! - **Why** (M7): the selected town's problems and their causes, as a tree
@@ -328,6 +329,7 @@ vitamins {}",
     // ---------------------------------------------------------------- Govern
     let name = town.name.clone();
     let pol = town.policy.clone();
+    let finance = town.finance.clone();
     egui::Window::new(format!("Govern {name}"))
         .default_pos([1250.0, 60.0])
         .default_width(300.0)
@@ -459,6 +461,27 @@ vitamins {}",
                         );
                     }
                 }
+            });
+            // Paying for the war (war_finance.rs): mercenaries and war bonds.
+            ui.horizontal(|ui| {
+                ui.label(format!("{:<16}", "mercenaries"));
+                if ui.button("hire").clicked() {
+                    send(&mut state, format!("hire {name}"));
+                }
+                if ui.button("dismiss").clicked() {
+                    send(&mut state, format!("dismiss {name}"));
+                }
+            });
+            ui.label(finance.mercenaries_words());
+            ui.horizontal(|ui| {
+                ui.label(format!("{:<16}", "war bonds"));
+                if ui.button("issue").clicked() {
+                    send(
+                        &mut state,
+                        format!("bonds {name} {:.0}", finance.bond_offer),
+                    );
+                }
+                ui.label(finance.bonds_words());
             });
             ui.separator();
             // Raids.

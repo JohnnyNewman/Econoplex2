@@ -3802,7 +3802,13 @@ fn knowledge_off_draws_nothing_and_stores_nothing() {
 fn trade_is_paid_in_the_buyers_coin_and_moves_its_value() {
     // Each town issues its own coin: a buyer pays abroad in it, the seller
     // keeps it as a foreign balance, and coins piling up abroad lose value.
-    let mut s = full(42);
+    // (Measured without citizens' trust moving the coins, war_finance.rs.)
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let (db, mut params, mut scenario) = sim_core::load(&AssetPaths::from_root(&root)).unwrap();
+    scenario.seed = 42;
+    params.war_finance.trust_weight = 0.0;
+    params.war_finance.coin_shock = 0.0;
+    let mut s = Simulation::new(db, params, &scenario);
     run_years(&mut s, 5);
     let towns = s.world.resource::<sim_core::Towns>();
     let held: f32 = towns
@@ -3825,7 +3831,8 @@ fn trade_is_paid_in_the_buyers_coin_and_moves_its_value() {
         let abroad: f32 = (0..n)
             .filter(|&t| t != c)
             .map(|t| towns.0[t].holds(c).coins().max(0.0))
-            .sum();
+            .sum::<f32>()
+            + towns.0[c].finance.purse.coins().max(0.0);
         let home: f32 = towns.0[c]
             .residents
             .iter()

@@ -299,6 +299,13 @@ pub fn military(
                     &params,
                     sides,
                 );
+                crate::war_finance::after_battle(
+                    &live.battle,
+                    &live.groups,
+                    &mut towns,
+                    sides,
+                    &params,
+                );
                 if let Some(log) = links.battle_log.as_deref_mut() {
                     log.costs
                         .push(cost(&live.battle, &live.people, now, t, live.target));

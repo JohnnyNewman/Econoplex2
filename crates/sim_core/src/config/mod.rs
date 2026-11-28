@@ -71,6 +71,9 @@ pub struct ModelParams {
     /// Who knows which recipe-skill (`knowledge.rs`; off by default).
     #[serde(default)]
     pub knowledge: crate::knowledge::KnowledgeParams,
+    /// Mercenaries, war bonds and trust (`war_finance.rs`).
+    #[serde(default)]
+    pub war_finance: crate::war_finance::WarFinanceParams,
 }
 
 impl ModelParams {

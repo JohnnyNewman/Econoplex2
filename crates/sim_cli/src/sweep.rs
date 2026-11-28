@@ -84,6 +84,16 @@ struct Summary {
     wall_pieces: f64,
     wall_cost: f64,
     ring_up: f64,
+    /// Each town's own coin in circulation per resident, and the lowest
+    /// and highest value of a town's coin, at the end.
+    money: f64,
+    coin_lo: f64,
+    coin_hi: f64,
+    /// Citizens' trust (per head) and war bonds owed (per resident) at the
+    /// end, and mercenary companies hired over the run.
+    trust: f64,
+    bonds: f64,
+    hires: f64,
 }
 
 /// The table's column names; health bands name metrics by these.
@@ -91,9 +101,10 @@ pub const COLUMNS: [&str; NCOL] = [
     "pop", "starve%", "food/cap", "div", "ECI rng", "spec", "masters", "swords", "wealth", "gini",
     "raids", "captv", "prisn", "conq", "revolts", "ruled%", "moves", "glut%", "gwork%", "hh use",
     "in use", "happy", "capab", "reserve", "foodwk%", "farmwk%", "ms/day", "won%", "fallen",
-    "armour", "war ms", "walls", "wall $", "ring%",
+    "armour", "war ms", "walls", "wall $", "ring%", "money", "coin lo", "coin hi", "trust",
+    "bonds", "hires",
 ];
-pub const NCOL: usize = 34;
+pub const NCOL: usize = 40;
 
 impl Summary {
     fn values(&self) -> [f64; NCOL] {
@@ -132,6 +143,12 @@ impl Summary {
             self.wall_pieces,
             self.wall_cost,
             self.ring_up * 100.0,
+            self.money,
+            self.coin_lo,
+            self.coin_hi,
+            self.trust,
+            self.bonds,
+            self.hires,
         ]
     }
 
@@ -216,6 +233,12 @@ impl Summary {
                 / pop
         };
         s.reserve_months = per_head(&|t| t.reserve_months);
+        s.money = last.towns.iter().map(|t| t.money as f64).sum::<f64>() / pop;
+        let coins = last.towns.iter().map(|t| t.coin_value as f64);
+        s.coin_lo = coins.clone().fold(f64::INFINITY, f64::min);
+        s.coin_hi = coins.fold(f64::NEG_INFINITY, f64::max);
+        s.trust = per_head(&|t| t.public_trust);
+        s.bonds = last.towns.iter().map(|t| t.bond_debt as f64).sum::<f64>() / pop;
         s.food_work = per_head(&|t| t.food_work_share);
         s.farm_work = per_head(&|t| t.farm_work_share);
         s.wealth_gini = gini(
@@ -243,6 +266,7 @@ impl Summary {
                 s.wall_pieces += t.war.wall_pieces as f64;
                 s.wall_cost += t.war.wall_spent as f64;
                 s.migrants += t.moves.arrived as f64;
+                s.hires += t.war.mercs_hired as f64;
             }
         }
         s.starving = starve / people.max(1.0);
@@ -462,6 +486,12 @@ pub fn run(
             "wall_pieces",
             "wall_cost",
             "ring_up",
+            "money",
+            "coin_lo",
+            "coin_hi",
+            "trust",
+            "bonds",
+            "hires",
         ];
         writeln!(
             f,

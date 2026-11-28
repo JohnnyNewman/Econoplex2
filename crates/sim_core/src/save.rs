@@ -41,8 +41,9 @@ use std::path::Path;
 /// (`off_trade`, `vacancies`, `intake`, signed `GuildLink::since`). 16: the
 /// ledger's coin-exchanged flow (30 flows). 18: the price of battles
 /// (war idea 2). 19: town walls (`Town::walls`, `Policy::walls`, the war
-/// tallies' wall pieces and cost).
-pub const SAVE_VERSION: u32 = 19;
+/// tallies' wall pieces and cost). 20: war finance
+/// (`Town::finance`) and the ledger's war-bond flows (32 flows).
+pub const SAVE_VERSION: u32 = 20;
 
 /// One simulation entity and its components.
 #[derive(Serialize, Deserialize)]
