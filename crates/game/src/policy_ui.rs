@@ -105,6 +105,10 @@ pub enum Action {
     Hire,
     Dismiss,
     Bonds,
+    /// What the town's raids do at a walled town, in turn (siege.rs), and
+    /// a sally of a besieged garrison.
+    SiegeStance,
+    Sally,
     RaidTarget(i32),
     Raid,
     BuildType(i32),
@@ -134,6 +138,7 @@ pub enum Field {
     Doctrine,
     Mercenaries,
     Bonds,
+    Siege,
     RaidTarget,
     BuildType,
     Commissions,
@@ -304,6 +309,11 @@ pub fn spawn_policy_panel(
                 button(r, "issue", Action::Bonds);
                 value(r, Field::Bonds, 300.0);
             });
+            row(p, "Siege", &|r| {
+                button(r, "stance", Action::SiegeStance);
+                button(r, "sally", Action::Sally);
+                value(r, Field::Siege, 380.0);
+            });
             row(p, "Raid", &|r| {
                 button(r, "<", Action::RaidTarget(-1));
                 value(r, Field::RaidTarget, 190.0);
@@ -445,6 +455,11 @@ pub fn policy_buttons(
                         company: None,
                     }),
                     Action::Dismiss => Some(Order::Dismiss { town }),
+                    Action::SiegeStance => Some(Order::Siege {
+                        town,
+                        stance: policy.siege.next(),
+                    }),
+                    Action::Sally => Some(Order::Sally { town }),
                     Action::Bonds => Some(Order::Bonds {
                         town,
                         amount: sim_core::war_finance::view(&towns, town as usize, &params)
@@ -560,6 +575,7 @@ pub fn update_policy_panel(
     towns: Res<Towns>,
     params: Res<sim_core::world::Params>,
     db: Res<Db>,
+    store: Option<Res<sim_core::AgentStore>>,
 ) {
     let Some(t) = player.0 else {
         for (mut text, field) in &mut fields {
@@ -610,6 +626,9 @@ pub fn update_policy_panel(
                 sim_core::war_finance::view(&towns, t as usize, &params).mercenaries_words()
             }
             Field::Bonds => sim_core::war_finance::view(&towns, t as usize, &params).bonds_words(),
+            Field::Siege => {
+                sim_core::siege::view(&towns, store.as_deref(), &db, t as usize, &params).words()
+            }
             Field::RaidTarget => match p.raid_order {
                 Some(o) if town.squad.len() < params.military.min_raid_squad => format!(
                     "{} (needs {} soldiers)",
@@ -792,6 +811,8 @@ fn order_text(order: &Order, db: &Db, towns: &Towns) -> String {
             product: p, amount, ..
         } => format!("order {amount:.0} {}", product(*p)),
         Order::Walls { on, .. } => if *on { "build walls" } else { "stop the walls" }.into(),
+        Order::Siege { stance, .. } => format!("siege {}", stance.word()),
+        Order::Sally { .. } => "sally".into(),
         other => format!("{other:?}"),
     }
 }
@@ -1047,6 +1068,13 @@ mod tests {
                     Order::Hire { town: t, .. } if t == town
                 )),
                 Action::Dismiss => assert!(matches!(one(&orders), Order::Dismiss { .. })),
+                Action::SiegeStance => assert!(matches!(
+                    one(&orders),
+                    Order::Siege { town: t, stance: sim_core::siege::Stance::Starve } if t == town
+                )),
+                Action::Sally => {
+                    assert!(matches!(one(&orders), Order::Sally { town: t } if t == town))
+                }
                 Action::Bonds => assert!(matches!(
                     one(&orders),
                     Order::Bonds { amount, .. } if amount > 0.0

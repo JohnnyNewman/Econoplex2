@@ -200,6 +200,13 @@ pub fn describe(order: &Order, db: &Db, towns: &Towns) -> String {
         }
         Order::Build { building, .. } => format!("commissioned a {}", product(*building)),
         Order::Raid { target, .. } => format!("ordered a raid on {}", town(*target)),
+        Order::Siege { stance, .. } => match stance {
+            crate::siege::Stance::Auto => "left its raids to choose at a walled town".into(),
+            crate::siege::Stance::Starve => "ordered its raids to besiege walled towns".into(),
+            crate::siege::Stance::Storm => "ordered its raids to storm walled towns".into(),
+            crate::siege::Stance::Leave => "ordered its raids home from walled towns".into(),
+        },
+        Order::Sally { .. } => "ordered the garrison to sally".into(),
         Order::Loan { firm, amount, .. } => format!(
             "lent {amount:.0} to the {}",
             db.firm_keys

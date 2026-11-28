@@ -16,6 +16,7 @@
 //! idle adults           high -> order public works             -> procure TOWN plank 60
 //! raids on the town          -> build a wall                    -> walls TOWN on
 //! army next door      larger -> hire mercenaries, borrow      -> hire TOWN, bonds TOWN 300
+//! a raid at a walled town   -> storm, besiege or go home     (siege stance auto, siege.rs)
 //! ```
 //!
 //! Observations are moving averages, and a lever moves one step per decision, so

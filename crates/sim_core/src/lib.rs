@@ -31,6 +31,7 @@ pub mod names;
 pub mod policy;
 pub mod profile;
 pub mod save;
+pub mod siege;
 pub mod spoilage;
 pub mod start;
 pub mod store;

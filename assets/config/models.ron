@@ -713,4 +713,29 @@
             bond_term: 720.0,
         ),
     ),
+    // Sieges through the economy (siege.rs, war idea 5). A raid at a walled
+    // town storms it, sits down before it, or goes home. Under siege a town
+    // trades with nobody, works nothing outside its wall and eats its stores.
+    // Rates are per day, scaled by the step.
+    siege: (
+        // Works a camp builds in turn, from its home town's materials.
+        camp: (name: "camp", materials: [("wood", 20.0), ("thatch", 10.0)], days: 2.0),
+        ram: (name: "ram", materials: [("beam", 6.0), ("wood", 10.0)], days: 4.0),
+        ladders: (name: "ladders", materials: [("wood", 15.0)], days: 2.0),
+        hunger_days: 3.0,      // the town's starving share, smoothed over these days, is its hunger
+        surrender_at: 0.3,     // it gives up at this hunger
+        coin_hunger: 0.5,      // its coin aims this share lower at full hunger
+        trust_hunger: 0.02,    // trust lost a day at full hunger
+        camp_pay: 0.5,         // each besieger's pay a day on top, as a share of a soldier's
+        camp_saves: 0.5,       // a built camp saves this share of it
+        ram_batter: 0.1,       // a ram batters this share of a piece's hit points a day
+        ladders_cut: 0.5,      // ladders take this share off the wall's cover and higher ground
+        sally_ratio: 1.2,      // the garrison sallies this many times the besiegers' number,
+        sally_hunger: 0.15,    // or once this hungry
+        relief_ratio: 1.0,     // an ally relieves with this many times the besiegers at home
+        max_days: 60.0,        // then the besiegers storm, or go home if weaker than the town
+        supply_days: 15.0,     // days of food the supply train keeps in the camp's packs
+        leave_below: 0.8,      // an AI raid goes home from a walled town it cannot starve below this share of its strength
+        starve_within: 50.0,   // an AI raid besieges a town whose food lasts at most this long (and its home can feed the camp as long)
+    ),
 )

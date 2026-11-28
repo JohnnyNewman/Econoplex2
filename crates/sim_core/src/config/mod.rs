@@ -74,6 +74,9 @@ pub struct ModelParams {
     /// Mercenaries, war bonds and trust (`war_finance.rs`).
     #[serde(default)]
     pub war_finance: crate::war_finance::WarFinanceParams,
+    /// Sieges through the economy (`siege.rs`).
+    #[serde(default)]
+    pub siege: crate::siege::SiegeParams,
 }
 
 impl ModelParams {

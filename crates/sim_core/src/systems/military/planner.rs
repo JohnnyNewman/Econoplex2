@@ -51,7 +51,8 @@ pub(super) fn plan_raid(
         let ruled =
             other.ruler == Some(t as u16) || (town.ruler.is_some() && other.ruler == town.ruler);
         let road = terrain.road(t, o);
-        if o == t || ruled || !road.is_finite() {
+        // A town already under siege is its besieger's (siege.rs).
+        if o == t || ruled || !road.is_finite() || crate::siege::besieger(towns, o).is_some() {
             continue;
         }
         let away: &[u32] = other.raid.as_ref().map_or(&[], |r| &r.soldiers);

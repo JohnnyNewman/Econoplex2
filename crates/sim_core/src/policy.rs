@@ -108,6 +108,13 @@ pub struct Policy {
     pub doctrine: crate::battle::Doctrine,
     /// A raid ordered against this town, launched as soon as the squad can march.
     pub raid_order: Option<u16>,
+    /// What its raids do at a walled town: storm it, besiege it, go home,
+    /// or choose (`siege.rs`).
+    #[serde(default)]
+    pub siege: crate::siege::Stance,
+    /// The garrison of a besieged town sallies at the next day (`sally`).
+    #[serde(default)]
+    pub sally: bool,
     /// Buildings ordered and not yet built, in order.
     pub commissions: Vec<Commission>,
     #[serde(default)]
@@ -225,6 +232,15 @@ pub enum Order {
         town: u16,
         target: u16,
     },
+    /// What the town's raids do at a walled town (`siege.rs`).
+    Siege {
+        town: u16,
+        stance: crate::siege::Stance,
+    },
+    /// The garrison of the besieged town sallies.
+    Sally {
+        town: u16,
+    },
     Build {
         town: u16,
         building: u32,
@@ -331,6 +347,8 @@ impl Order {
             | Order::War { town, .. }
             | Order::Doctrine { town, .. }
             | Order::Raid { town, .. }
+            | Order::Siege { town, .. }
+            | Order::Sally { town }
             | Order::Build { town, .. }
             | Order::Mint { town, .. }
             | Order::Tax { town, .. }
@@ -361,6 +379,8 @@ impl Order {
     /// war <town> auto|defend
     /// doctrine <town> cautious|balanced|aggressive kill|capture|letgo [lead|stay]
     /// raid <town> <target>
+    /// siege <town> auto|starve|storm|leave  what its raids do at a walled town
+    /// sally <town>                          the besieged town's garrison sallies
     /// build <town> <building> [<x> <y>]
     /// mint <town> auto|on|off
     /// tax <town> wealth|income|profit <rate>|auto  e.g. tax Greenvale income 0.1
@@ -609,6 +629,12 @@ impl Order {
                     days,
                 })
             }
+            ["siege", t, s] => Ok(Order::Siege {
+                town: town(t)?,
+                stance: crate::siege::Stance::parse(s)
+                    .ok_or_else(|| format!("siege stance `{s}`: auto, starve, storm or leave"))?,
+            }),
+            ["sally", t] => Ok(Order::Sally { town: town(t)? }),
             ["raid", t, target] => Ok(Order::Raid {
                 town: town(t)?,
                 target: town(target)?,
@@ -751,6 +777,8 @@ pub fn apply_orders(
             Order::Raid { town: t, target } => {
                 p.raid_order = (target != t).then_some(target);
             }
+            Order::Siege { stance, .. } => p.siege = stance,
+            Order::Sally { .. } => p.sally = true,
             Order::Hire { company, .. } => {
                 use crate::war_finance::FinanceOrder;
                 town.finance.orders.push(FinanceOrder::Hire(company));

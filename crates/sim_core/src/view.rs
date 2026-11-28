@@ -101,6 +101,9 @@ pub struct TownView {
     /// Mercenaries, war bonds and citizens' trust (`war_finance.rs`).
     #[serde(default)]
     pub finance: crate::war_finance::FinanceView,
+    /// The sieges it lays and suffers (`siege.rs`).
+    #[serde(default)]
+    pub siege: crate::siege::SiegeView,
     /// The town's culture, one value per ideological axis (0..1, 0.5 neutral;
     /// see `decision::culture`).
     #[serde(default)]
@@ -709,6 +712,10 @@ impl ViewSnapshot {
                     finance: world
                         .get_resource::<crate::world::Params>()
                         .map(|p| crate::war_finance::view(towns, ti, p))
+                        .unwrap_or_default(),
+                    siege: world
+                        .get_resource::<crate::world::Params>()
+                        .map(|p| crate::siege::view(towns, Some(store), db, ti, p))
                         .unwrap_or_default(),
                     exports: t.ledger.exports.clone(),
                     market: (0..t.stock.len())
