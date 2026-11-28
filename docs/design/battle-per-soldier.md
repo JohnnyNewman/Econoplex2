@@ -1402,6 +1402,12 @@ two swordsman squads on the soldier model at its top (42 %), both within
 a sampling error of 7 points at 50 seeds. A lower cover against arrows
 (`wall_cover` 1.0 or 1.5) did not move the squad model's archers.
 
+In the economy (16 seeds × 30 years against main at #230) the follow-up
+changes little: 68.7 raids against 67.9, 84.3 % won by the attackers
+against 83.2 %, 10.2 conquests against 10.6, population 2,335 against
+2,339, 59 % of a ring standing at year 30 against 52 %, war 86 ms a raid
+against 102. Every health band holds.
+
 **Captains on the wall.** A defending captain made near unkillable, 30
 defenders against 80 attackers (`a_captain_on_the_wall_holds_it_longer`),
 holds the wall 618 s against 288 s without one on the squad model, 356 s
