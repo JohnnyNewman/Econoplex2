@@ -78,6 +78,8 @@ pub enum Demo {
     /// The pointer on an enemy soldier: their sheet and how your squads
     /// fare against them, and the help open at how combat works.
     Inspect,
+    /// Riding along with a soldier of yours (ride.rs).
+    Ride,
 }
 
 impl std::str::FromStr for Demo {
@@ -89,8 +91,9 @@ impl std::str::FromStr for Demo {
             "deploy" => Ok(Self::Deploy),
             "queue" => Ok(Self::Queue),
             "inspect" => Ok(Self::Inspect),
+            "ride" => Ok(Self::Ride),
             _ => Err(format!(
-                "--rts-demo {s}: ghost, overlay, deploy, queue or inspect"
+                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect or ride"
             )),
         }
     }
@@ -103,7 +106,7 @@ pub struct BattleControls {
     /// Soldiers coloured by morale and fatigue (`O`).
     pub overlay: bool,
     pub demo: Option<Demo>,
-    pointer: Option<Pointer>,
+    pub(crate) pointer: Option<Pointer>,
     hint: Option<String>,
 }
 
@@ -298,6 +301,7 @@ fn battle_input(
                 Some((0.5 * (x0 + x1), 0.5 * (y0 + y1)))
             }
             Demo::Inspect => rts::demo_inspect(v),
+            Demo::Ride => None,
         });
         if let Some(f) = look {
             for mut cam in &mut world_cams {
@@ -549,6 +553,7 @@ before it starts: place your squads in the green zone the same way, then Start b
 Ctrl+1-9: make a group; 1-9: select it, twice: look at it
 Z fire at will, X hold fire, C skirmish; V tight, B loose, N own order
 O: soldiers coloured by morale (red breaking, green steady), darker when tired
+J: ride along at eye level with a soldier of the selection (or the one under the pointer); J again: back
 hover a soldier: their armour class, attack bonus, hit points and weapon dice
 hover an enemy squad: how your squads fare against it (the d20 roll your blows need)
 the battle panel: orders per squad, and the stance and pursuit of the selection

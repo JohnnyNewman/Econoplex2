@@ -20,7 +20,8 @@
 //!   moves (the queued path is drawn with a marker at each waypoint), and
 //!   Backspace drops the selected squads' queues;
 //! - before the battle starts, the player's half is drawn as a zone and the
-//!   same clicks and drags stand the squads there, until "Start battle".
+//!   same clicks and drags stand the squads there, until "Start battle";
+//! - J rides along with a soldier of the selected squad (ride.rs).
 //!
 //! The mouse and keys are read in `PreUpdate`, after picking: a press the
 //! battle takes is cleared, so the agent selection and the speed keys never
@@ -51,6 +52,8 @@ pub enum Demo {
     /// The pointer on an enemy soldier: their sheet and how your squads
     /// fare against them, and the help open at how combat works.
     Inspect,
+    /// Riding along with a soldier of yours (ride.rs).
+    Ride,
 }
 
 impl std::str::FromStr for Demo {
@@ -62,8 +65,9 @@ impl std::str::FromStr for Demo {
             "deploy" => Ok(Self::Deploy),
             "queue" => Ok(Self::Queue),
             "inspect" => Ok(Self::Inspect),
+            "ride" => Ok(Self::Ride),
             _ => Err(format!(
-                "--rts-demo {s}: ghost, overlay, deploy, queue or inspect"
+                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect or ride"
             )),
         }
     }
@@ -77,7 +81,7 @@ pub struct BattleControls {
     pub overlay: bool,
     pub demo: Option<Demo>,
     /// The pointer as last read.
-    pointer: Option<Pointer>,
+    pub(crate) pointer: Option<Pointer>,
     /// What the pointer inspects: the soldier under it (armour class,
     /// attack bonus, hit points, dice), and for an enemy squad the matchup hint.
     hint: Option<String>,
