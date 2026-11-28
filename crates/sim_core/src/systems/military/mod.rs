@@ -21,6 +21,7 @@ mod fight;
 mod kit;
 mod live;
 mod loot;
+mod parley;
 mod planner;
 mod price;
 
@@ -310,54 +311,93 @@ pub fn military(
                     log.costs
                         .push(cost(&live.battle, &live.people, now, t, live.target));
                 }
-                take_prisoners(
-                    &mut commands,
-                    &mut raid,
-                    t,
-                    &mut towns,
-                    store,
-                    &mut rng,
-                    &live.battle,
-                    &live.groups,
-                );
-                // The dead's kit, for the side holding the field (loot.rs).
-                let def_of = |e: Entity| gear_defs.get(e).ok().map(|p| p.def);
-                let left =
-                    loot::left_on_field(&live.battle, &live.groups, store, &def_of, mp.loot_broken);
-                if let Some(to) = loot::holder(&live.battle, t, live.target) {
+                // Ended by terms (parley.rs): carried out instead of the
+                // spoils of a battle won.
+                if let Some(offer) = live.talks.agreed {
+                    let words = parley::carry_out(
+                        &mut commands,
+                        &mut raid,
+                        t,
+                        &mut towns,
+                        store,
+                        &mut rng,
+                        &live.battle,
+                        &live.groups,
+                        offer,
+                        &params,
+                        [fallen_a, fallen_d],
+                    );
                     if let Some(c) = links
                         .battle_log
                         .as_deref_mut()
                         .and_then(|l| l.costs.last_mut())
                     {
-                        c.gathered = loot::gathered(&live.battle, &left, &db);
+                        c.terms = Some(words);
                     }
-                    loot::gather(&mut commands, &mut towns, store, to, &left);
+                    let d = raid.target as usize;
+                    towns.0[d].walls.after_battle(d, live.battle.walls());
+                    let fought: Vec<u32> = raid
+                        .soldiers
+                        .iter()
+                        .chain(&live.defenders)
+                        .copied()
+                        .collect();
+                    wear_kit(&mut commands, store, &mut kit, &fought, mp.battle_hours);
+                } else {
+                    take_prisoners(
+                        &mut commands,
+                        &mut raid,
+                        t,
+                        &mut towns,
+                        store,
+                        &mut rng,
+                        &live.battle,
+                        &live.groups,
+                    );
+                    // The dead's kit, for the side holding the field (loot.rs).
+                    let def_of = |e: Entity| gear_defs.get(e).ok().map(|p| p.def);
+                    let left = loot::left_on_field(
+                        &live.battle,
+                        &live.groups,
+                        store,
+                        &def_of,
+                        mp.loot_broken,
+                    );
+                    if let Some(to) = loot::holder(&live.battle, t, live.target) {
+                        if let Some(c) = links
+                            .battle_log
+                            .as_deref_mut()
+                            .and_then(|l| l.costs.last_mut())
+                        {
+                            c.gathered = loot::gathered(&live.battle, &left, &db);
+                        }
+                        loot::gather(&mut commands, &mut towns, store, to, &left);
+                    }
+                    let won = live.battle.report().winner == Some(0);
+                    let d = raid.target as usize;
+                    towns.0[d].walls.after_battle(d, live.battle.walls());
+                    let fought = aftermath(
+                        &mut commands,
+                        &mut raid,
+                        t,
+                        &mut towns,
+                        store,
+                        &db,
+                        &models,
+                        &params,
+                        &fight,
+                        &mut rng,
+                        Outcome {
+                            won,
+                            fallen_a,
+                            fallen_d,
+                            defenders: live.defenders,
+                            attack: live.attack,
+                            defense: live.defense,
+                        },
+                    );
+                    wear_kit(&mut commands, store, &mut kit, &fought, mp.battle_hours);
                 }
-                let won = live.battle.report().winner == Some(0);
-                let d = raid.target as usize;
-                towns.0[d].walls.after_battle(d, live.battle.walls());
-                let fought = aftermath(
-                    &mut commands,
-                    &mut raid,
-                    t,
-                    &mut towns,
-                    store,
-                    &db,
-                    &models,
-                    &params,
-                    &fight,
-                    &mut rng,
-                    Outcome {
-                        won,
-                        fallen_a,
-                        fallen_d,
-                        defenders: live.defenders,
-                        attack: live.attack,
-                        defense: live.defense,
-                    },
-                );
-                wear_kit(&mut commands, store, &mut kit, &fought, mp.battle_hours);
                 raid.back = true;
             } else {
                 towns.0[t].raid = Some(raid);
@@ -707,6 +747,8 @@ pub struct LiveBattle {
     pub player_side: u8,
     /// Whether the player has ended the deployment (`start_live_battle`).
     pub started: bool,
+    /// Talks with the other side (`parley.rs`).
+    pub talks: crate::parley::Talks,
 }
 
 #[derive(Resource, Default)]

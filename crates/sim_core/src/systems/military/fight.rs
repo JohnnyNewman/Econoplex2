@@ -105,7 +105,18 @@ pub(super) fn battle(
         crate::war_finance::fighting(&towns.0[attacker], true),
         crate::war_finance::fighting(&towns.0[d], false),
     ];
-    let (won, fallen_a, fallen_d, fought) = field_battle(
+    // Either side may offer terms while it is fought (parley.rs).
+    let talks = (
+        [
+            crate::parley::Economy::of(towns, attacker, store, db, params),
+            crate::parley::Economy::of(towns, d, store, db, params),
+        ],
+        [
+            crate::parley::cap(&towns.0[attacker], params),
+            crate::parley::cap(&towns.0[d], params),
+        ],
+    );
+    let (won, fallen_a, fallen_d, fought, terms) = field_battle(
         store,
         db,
         params,
@@ -118,6 +129,7 @@ pub(super) fn battle(
         field,
         doctrines,
         seed,
+        talks,
         log.as_deref_mut().map(|log| Record {
             log,
             town: d as u16,
@@ -135,12 +147,14 @@ pub(super) fn battle(
     if let Some((b, groups)) = &fought {
         super::captains::ruler_fate(b, groups, towns, store, params, [attacker, d]);
         crate::war_finance::after_battle(b, groups, towns, [attacker, d], params);
-        take_prisoners(commands, raid, attacker, towns, store, rng, b, groups);
+        if terms.is_none() {
+            take_prisoners(commands, raid, attacker, towns, store, rng, b, groups);
+        }
         // The dead's kit, for the side holding the field (loot.rs).
         let def_of = |e: Entity| gear_defs.get(e).ok().map(|p| p.def);
         let left = loot::left_on_field(b, groups, store, &def_of, mp.loot_broken);
         if let Some(to) = loot::holder(b, attacker, d) {
-            if let Some(log) = log {
+            if let Some(log) = log.as_deref_mut() {
                 let g = loot::gathered(b, &left, db);
                 if let Some(r) = log.replays.back_mut() {
                     r.gathered = g.clone();
@@ -153,6 +167,25 @@ pub(super) fn battle(
         }
     }
     defenders.extend(militia);
+    if let (Some(offer), Some((b, groups))) = (terms, &fought) {
+        let words = super::parley::carry_out(
+            commands,
+            raid,
+            attacker,
+            towns,
+            store,
+            rng,
+            b,
+            groups,
+            offer,
+            params,
+            [fallen_a, fallen_d],
+        );
+        if let Some(c) = log.and_then(|l| l.costs.last_mut()) {
+            c.terms = Some(words);
+        }
+        return raid.soldiers.iter().chain(&defenders).copied().collect();
+    }
     aftermath(
         commands,
         raid,
@@ -306,19 +339,7 @@ pub(super) fn aftermath(
             towns.0[attacker].ruler = None;
             towns.0[attacker].war.revolts += 1;
         } else if attack >= mp.conquest_margin * defense {
-            for town in towns.0.iter_mut() {
-                if town.ruler == Some(d as u16) {
-                    town.ruler = None;
-                }
-            }
-            towns.0[d].ruler = Some(attacker as u16);
-            crate::war_finance::lose_war(
-                &mut towns.0[d],
-                crate::war_finance::Loss::Conquest,
-                params,
-            );
-            towns.0[attacker].war.conquests += 1;
-            towns.0[d].war.conquered += 1;
+            conquer(towns, attacker, d, params);
         }
     } else {
         towns.0[attacker].war.raids_lost += 1;
@@ -332,6 +353,19 @@ pub(super) fn aftermath(
         .chain(defenders.iter())
         .copied()
         .collect()
+}
+
+/// Town `d` becomes `attacker`'s tributary, and its own tributaries go free.
+pub(super) fn conquer(towns: &mut Towns, attacker: usize, d: usize, params: &Params) {
+    for town in towns.0.iter_mut() {
+        if town.ruler == Some(d as u16) {
+            town.ruler = None;
+        }
+    }
+    towns.0[d].ruler = Some(attacker as u16);
+    crate::war_finance::lose_war(&mut towns.0[d], crate::war_finance::Loss::Conquest, params);
+    towns.0[attacker].war.conquests += 1;
+    towns.0[d].war.conquered += 1;
 }
 
 /// Civilians who take up arms when their town is attacked: `levy_reserve` of
@@ -394,6 +428,7 @@ fn field_battle(
     field: crate::battle::Field,
     doctrines: [crate::battle::Doctrine; 2],
     seed: u64,
+    talks: ([crate::parley::Economy; 2], [f32; 2]),
     record: Option<Record<'_>>,
 ) -> FieldOutcome {
     let bp = &params.battle;
@@ -401,9 +436,11 @@ fn field_battle(
         store, db, params, bp.model, field, fight, gear_defs, attackers, defenders, militia, hired,
         doctrines, seed,
     ) {
-        Setup::Decided(won) => return (won, 0, 0, None),
+        Setup::Decided(won) => return (won, 0, 0, None, None),
         Setup::Battle(b, groups) => (*b, groups),
     };
+    let mut talks = crate::parley::AutoTalks::new(&params.parley, talks.0, talks.1);
+    let mut stop = |b: &crate::battle::Battle| talks.stop(b);
     let size = b.field_size();
     let report = match record {
         Some(Record {
@@ -416,7 +453,7 @@ fn field_battle(
         }) => {
             let walls = b.replay_walls();
             let people = fighters(store, db, params, &groups, &b);
-            let r = b.record(5.0);
+            let r = b.record_with(5.0, &mut stop);
             log.costs
                 .push(cost(&b, &people, day, attacker, town as usize));
             log.push(crate::battle::Replay {
@@ -435,19 +472,22 @@ fn field_battle(
             });
             r.report
         }
-        None => b.run(),
+        None => b.run_with(&mut stop),
     };
+    let terms = talks.agreed;
     let (fa, fd) = settle_field_battle(store, &b, &groups);
-    (report.winner == Some(0), fa, fd, Some((b, groups)))
+    (report.winner == Some(0), fa, fd, Some((b, groups)), terms)
 }
 
-/// Whether the attackers won, each side's dead, and the battle fought with
-/// each squad's side and people (`None`: one side had nobody).
+/// Whether the attackers won, each side's dead, the battle fought with
+/// each squad's side and people (`None`: one side had nobody), and the
+/// terms it ended by (`parley.rs`).
 type FieldOutcome = (
     bool,
     u32,
     u32,
     Option<(crate::battle::Battle, Vec<(u8, Vec<u32>)>)>,
+    Option<crate::parley::Offer>,
 );
 
 /// A field battle ready to fight, or decided because one side has nobody.
@@ -705,13 +745,32 @@ pub(super) fn take_prisoners(
     let Some(winner) = b.report().winner else {
         return 0;
     };
+    let prisoners = prisoners(b, groups);
+    hand_over(
+        commands, raid, attacker, towns, store, rng, prisoners, winner,
+    )
+}
+
+/// `prisoners` taken by side `captors` go to its town, their kit to its
+/// armory (`take_prisoners`). Returns how many.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn hand_over(
+    commands: &mut Commands,
+    raid: &mut Raid,
+    attacker: usize,
+    towns: &mut Towns,
+    store: &mut AgentStore,
+    rng: &mut ChaCha8Rng,
+    mut prisoners: Vec<u32>,
+    captors: u8,
+) -> u32 {
+    let winner = captors;
     let d = raid.target as usize;
     let (to, from) = if winner == 0 {
         (attacker, d)
     } else {
         (d, attacker)
     };
-    let mut prisoners = prisoners(b, groups);
     prisoners.retain(|&i| store.alive[i as usize]);
     let home = towns.0[to].pos;
     for &c in &prisoners {
@@ -747,6 +806,22 @@ pub(super) fn take_prisoners(
     towns.0[to].war.prisoners_taken += n;
     towns.0[from].war.captives_lost += n;
     n
+}
+
+/// The people of side `side` taken prisoner so far.
+pub(super) fn captured(b: &crate::battle::Battle, groups: &[(u8, Vec<u32>)], side: u8) -> Vec<u32> {
+    groups
+        .iter()
+        .enumerate()
+        .filter(|(_, (s, _))| *s == side)
+        .flat_map(|(g, (_, people))| {
+            b.members(g)
+                .iter()
+                .zip(people)
+                .filter(|(m, _)| m.captured)
+                .map(|(_, &i)| i)
+        })
+        .collect()
 }
 
 /// The people of the losing side the winners took prisoner.

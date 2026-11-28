@@ -28,6 +28,7 @@ pub mod ledger;
 pub mod metrics;
 pub mod models;
 pub mod names;
+pub mod parley;
 pub mod policy;
 pub mod profile;
 pub mod save;
@@ -137,6 +138,7 @@ pub fn build_economy_schedule() -> Schedule {
                 profile::mark::<8>,
                 military::military,
                 crate::war_finance::finance,
+                crate::parley::pay_dues,
                 crate::walls::upkeep.run_if(env::day_start),
                 profile::mark::<9>,
                 migrate::migrate,

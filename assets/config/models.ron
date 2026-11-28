@@ -714,4 +714,40 @@
             bond_term: 720.0,
         ),
     ),
+    // Talks in the middle of a battle (parley.rs, war-ideas.md idea 4).
+    parley: (
+        // Tribute is weighed against this many days of a soldier's pay
+        // for everyone on the field (the battle's stake).
+        stake_days: 30.0,
+        // Tribute paid over time is worth this share of tribute at once.
+        later: 0.8,
+        // All of one's men back in a swap, and a town gained or given up,
+        // in stakes.
+        prisoner_value: 0.6,
+        yield_value: 0.8,
+        // How much a side wants the fighting to end: (1/2 - its odds),
+        // its share of fighters out, its squads' lost morale, and its
+        // town's hardship (coin and trust lost, food short of
+        // food_months), less its pride.
+        w_odds: 1.0,
+        w_losses: 0.6,
+        w_morale: 0.4,
+        w_hardship: 0.3,
+        pride: 0.3,
+        food_months: 3.0,
+        // Forecast runs behind a decision in the player's battle.
+        runs: 20,
+        // Tribute offered, in stakes; over time, over tribute_days.
+        offers: [0.25, 0.5, 0.75, 1.0],
+        tribute_days: 120.0,
+        ai: (
+            enabled: true,
+            check_seconds: 10.0,
+            min_seconds: 20.0,
+            // A side offers terms when its quick odds are below this and
+            // this share of its fighters is out.
+            losing_below: 0.15,
+            min_lost: 0.4,
+        ),
+    ),
 )

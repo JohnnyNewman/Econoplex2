@@ -57,6 +57,9 @@ pub enum Demo {
     /// The pointer on an enemy captain: the tip names them by rank, and
     /// their banners show (captains.rs).
     Captain,
+    /// The Parley panel open, with the other side's likely answers
+    /// (war-ideas.md idea 4), once the shot's battle time is reached.
+    Parley,
 }
 
 impl std::str::FromStr for Demo {
@@ -70,8 +73,9 @@ impl std::str::FromStr for Demo {
             "inspect" => Ok(Self::Inspect),
             "ride" => Ok(Self::Ride),
             "captain" => Ok(Self::Captain),
+            "parley" => Ok(Self::Parley),
             _ => Err(format!(
-                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect, ride or captain"
+                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect, ride, captain or parley"
             )),
         }
     }
