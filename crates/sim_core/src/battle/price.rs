@@ -253,9 +253,27 @@ impl LiveView {
         [0, 1].map(|s| Losses::of(&self.people, &sides, s, lost))
     }
 
-    /// Soldier `k` of squad `q` as a person, "Mara, baker, 3 battles".
+    /// Soldier `k` of squad `q` as a person, "Mara, baker, 3 battles",
+    /// with their rank first if they command, "Captain Mara, baker, 5
+    /// battles" (`None` in a line-up, which has no people).
     pub fn fighter_words(&self, q: usize, k: usize) -> Option<String> {
-        self.people.get(q)?.get(k).map(Fighter::words)
+        let who = self
+            .people
+            .get(q)
+            .and_then(|p| p.get(k))
+            .map(Fighter::words);
+        match (self.rank(q, k).title(), who) {
+            (Some(title), Some(who)) => Some(format!("{title} {who}")),
+            (_, who) => who,
+        }
+    }
+
+    /// The rank of soldier `k` of squad `q`.
+    pub fn rank(&self, q: usize, k: usize) -> super::Rank {
+        self.captains
+            .iter()
+            .find(|c| c.0 == q && c.1 == k)
+            .map_or(super::Rank::Soldier, |c| c.2)
     }
 }
 

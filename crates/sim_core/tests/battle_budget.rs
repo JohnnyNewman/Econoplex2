@@ -1,14 +1,17 @@
 //! The soldier model's budget: a 4,000-soldier battle (50 squads of 40 a
 //! side) costs at most 1 ms per battle second on one core over the whole
 //! battle, and at most 1.5 ms over its engaged phase, the first 400 battle
-//! seconds. Targets not met yet: 1 ms on four threads, and a town at most
+//! seconds. The whole battle is fought without captains (`captains.rs`):
+//! with them it is over sooner, at about the same cost, so it loses the
+//! cheap pursuit at its end that the 1 ms counts on. The engaged phase is
+//! fought with them. Targets not met yet: 1 ms on four threads, and a town at most
 //! twice the open battle.
 //!
 //! It runs on release builds only (`cargo test --release`). It lives here,
 //! not beside the model, so that it times the library as it ships rather
 //! than the build of it that carries the unit tests.
 
-use sim_core::battle::{parse_lineup, Battle, BattleModel, BattleParams};
+use sim_core::battle::{parse_lineup, Battle, BattleModel, BattleParams, CaptainParams};
 use std::time::Instant;
 
 #[test]
@@ -18,6 +21,10 @@ fn four_thousand_soldiers_within_budget() {
     let lineup = format!("{side} vs {side}");
     let params = BattleParams {
         model: BattleModel::Soldiers,
+        captains: CaptainParams {
+            per: 0.0,
+            ..CaptainParams::default()
+        },
         ..BattleParams::default()
     };
     let pool = rayon::ThreadPoolBuilder::new()

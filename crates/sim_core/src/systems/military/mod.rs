@@ -16,6 +16,7 @@
 //! each other. A tributary is free again when it beats its ruler in battle, or with
 //! a small chance every year as the ruler's grip loosens.
 
+mod captains;
 mod fight;
 mod kit;
 mod live;
@@ -289,6 +290,15 @@ pub fn military(
             if done {
                 let live = links.pending.as_mut().and_then(|p| p.0.take()).unwrap();
                 let (fallen_a, fallen_d) = settle_field_battle(store, &live.battle, &live.groups);
+                let sides = [t, live.target];
+                captains::ruler_fate(
+                    &live.battle,
+                    &live.groups,
+                    &mut towns,
+                    store,
+                    &params,
+                    sides,
+                );
                 if let Some(log) = links.battle_log.as_deref_mut() {
                     log.costs
                         .push(cost(&live.battle, &live.people, now, t, live.target));

@@ -38,6 +38,7 @@
 //! command) builds [`SquadSpec`]s and reads the [`Report`] (and updated
 //! members) back.
 
+pub mod captains;
 mod control;
 pub mod forecast;
 mod kit;
@@ -57,6 +58,7 @@ pub mod squads;
 mod tests;
 mod weather;
 
+pub use captains::{CaptainParams, Rank};
 pub use control::*;
 pub use kit::*;
 pub use lineup::*;
@@ -187,6 +189,9 @@ pub struct BattleParams {
     /// the world's weather, ground and hour; fair by default (`weather.rs`).
     #[serde(default)]
     pub conditions: Conditions,
+    /// Captains and rulers leading in person (`captains.rs`).
+    #[serde(default)]
+    pub captains: CaptainParams,
 }
 
 impl Default for BattleParams {
@@ -236,6 +241,7 @@ impl Default for BattleParams {
             soldiers: soldiers::SoldierParams::default(),
             weather: WeatherParams::default(),
             conditions: Conditions::default(),
+            captains: CaptainParams::default(),
         }
     }
 }
@@ -492,7 +498,12 @@ pub enum Battle {
 
 impl Battle {
     /// A battle on the model `params.model` chooses.
-    pub fn new(params: BattleParams, field: Field, specs: Vec<SquadSpec>, seed: u64) -> Self {
+    /// Each side gets its captains here unless the specs already name some
+    /// (`captains::appoint`, by battles survived and skill).
+    pub fn new(params: BattleParams, field: Field, mut specs: Vec<SquadSpec>, seed: u64) -> Self {
+        if !captains::appointed(&specs) {
+            captains::appoint(&mut specs, &params.captains, [false; 2], captains::seasoned);
+        }
         match params.model {
             BattleModel::Squads => Self::Squads(Box::new(squads::SquadBattle::new(
                 params, field, specs, seed,
@@ -767,6 +778,11 @@ impl Battle {
             attacker: None,
             gathered: Gathered::default(),
             conditions: m.params().conditions.words(&m.params().weather),
+            captains: captains::roster(
+                &(0..m.count())
+                    .map(|s| m.spec(s).clone())
+                    .collect::<Vec<_>>(),
+            ),
             lost: (0..m.count())
                 .map(|s| {
                     (0..m.spec(s).members.len())

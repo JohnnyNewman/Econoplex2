@@ -10,7 +10,7 @@
 //!     [--no-ui] [--no-lod] [--lod-view] [--fps] [--render-scale F] [--shot FILE] [--quit-after S] [--select ID]
 //!     [--weather clear|cloudy|rain|storm|snow|fog] [--season spring|summer|autumn|winter]
 //!     [--preset FILE] [--set PATH=VALUE]... [--order TEXT]... [--shot-battle S] [--battle LINEUP]
-//!     [--rts-demo ghost|overlay|deploy|queue|inspect|ride]
+//!     [--rts-demo ghost|overlay|deploy|queue|inspect|ride|captain]
 //!
 //! `--preset` and `--set` change models.ron for this run, as in the CLI (e.g.
 //! `--set battle.model=Soldiers`). `--battle` fights a line-up (as
@@ -27,8 +27,8 @@
 //! zone with a line dragged in it (with `--shot-battle 0`, which shoots
 //! before the battle starts; any other S starts it), `queue` queues two
 //! waypoints for each squad and draws their paths, `ride` rides along at
-//! eye level with a soldier of yours (ride.rs) (battle_input.rs; F1 lists
-//! the controls).
+//! eye level with a soldier of yours (ride.rs), `captain` points at an
+//! enemy captain (captains.rs) (battle_input.rs; F1 lists the controls).
 //!
 //! econoplex3d --playground [--hour H] [--view N] [--toon-view N] [--pbr] [--face-sun] [--shot FILE]
 //!     (shader playground)
@@ -47,6 +47,7 @@ mod battles;
 mod bloom;
 mod buildings;
 mod camera;
+mod captains;
 mod crowd;
 mod crowd_compute;
 mod env;
@@ -393,6 +394,7 @@ fn main() {
     .insert_resource(inspect::Selected(select))
     .add_plugins(tiltshift::TiltShiftPlugin)
     .add_plugins(ride::RidePlugin)
+    .add_plugins(captains::CaptainsPlugin)
     .add_plugins((
         sky::SkyPlugin,
         toon::ToonPlugin,

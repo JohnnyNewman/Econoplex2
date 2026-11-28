@@ -159,6 +159,41 @@ wavers. A ruler can lead in person, which is a big bonus and a big risk.
 - **Builds on:** soldier-model morale (it is per soldier, so a morale aura
   is natural), and rulers.
 - **Size:** medium.
+- **Built** (`battle/captains.rs`, `systems/military/captains.rs`):
+  - **Who.** Each side gets a captain per `per` fighters (25), rounded up,
+    at most one per squad: its best fighters still able to fight. In a
+    raid, best means most battles fought, then most skill
+    (`store.battles`). In a line-up it means battles survived, then skill.
+    A battle's snapshot keeps its captains, so the forecast fights with
+    them.
+  - **Aura.** Each second, everyone of a captain's side within `radius`
+    (25 m) gets `aura` (0.008) morale back, up to the morale they came
+    with, even while fighting. On the soldier model this is per soldier.
+    On the squad model it applies to squads whose centre is within reach
+    of the captain's squad. It is a rate, scaled by each model's step.
+  - **Fall.** When a captain goes down or is taken, everyone of their
+    side within `shock_radius` (30 m) loses `shock` (0.15) morale at once,
+    the steadier less. The line wavers.
+  - **A ruler in person.** A town's doctrine can have its ruler lead its
+    force (governance: "ruler: stays home / leads in person"; the order
+    `doctrine <town> <posture> <prisoners> lead`). No ruler is modelled as
+    a person yet, so the side's best fighter leads as its ruler. Their
+    aura is twice a captain's and reaches 1.5 times as far. If they fall,
+    their whole side loses `ruler_shock` (0.3) morale. If they are killed
+    or taken, their town pays: its people lose `ruler_unrest` (0.15)
+    happiness, the towns it ruled go free in the turmoil (each counting a
+    revolt), and it counts `war.rulers_lost`.
+  - **What it does.** In a line-up of 25 swordsmen against 35 (12 seeds),
+    one near-unkillable captain keeps the 25 in the fight longer: about
+    4% on the squad model and about 23% on the soldier model. A ruler
+    keeps them longer still (about 26% and 30%). A captain who falls to
+    the first blow breaks them sooner than no captain at all, and a ruler
+    who falls sooner still.
+  - **Shown.** Both clients draw a banner over each commander still in
+    the fight, in their side's colour, and a ruler's in gold. The pointer
+    on one names them by rank: "Captain Mara, baker, 5 battles". The
+    matchup tests and the weather tests fight without captains, so as to
+    measure only what they test.
 
 ## 7. Weather and terrain that bite
 

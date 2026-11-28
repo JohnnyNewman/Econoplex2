@@ -411,6 +411,19 @@
         // weather, ground and hour at the town fought over; fair here, for
         // `--battle` (e.g. `--set battle.conditions.mud=1`).
         conditions: (rain: 0.0, mud: 0.0, snow: 0.0, dark: 0.0),
+        // Commanders as people (battle/captains.rs): each side's most seasoned
+        // fighters lead. Rates are per second, scaled by the step.
+        captains: (
+            per: 25.0,             // a captain per this many fighters (at most one per squad; 0: none)
+            aura: 0.008,           // morale per second back to those within radius m, up to their start
+            radius: 25.0,
+            shock: 0.15,           // morale lost at once within shock_radius m when a captain falls
+            shock_radius: 30.0,
+            ruler_aura: 2.0,       // a ruler leading in person: aura times this,
+            ruler_reach: 1.5,      // its reach times this,
+            ruler_shock: 0.3,      // and their whole side loses this when they fall
+            ruler_unrest: 0.15,    // happiness their town's people lose if they are killed or taken
+        ),
         // The soldier model. Every rate is per second, scaled by the substep.
         soldiers: (
             substep: 0.25,         // battle seconds per substep

@@ -471,6 +471,10 @@ pub struct WarCounters {
     pub conquered: u32,
     /// Times this town threw off its ruler.
     pub revolts: u32,
+    /// Times its ruler, leading in person, was killed or taken in battle
+    /// (`battle::captains`).
+    #[serde(default)]
+    pub rulers_lost: u32,
     pub tribute_paid: f32,
     pub tribute_received: f32,
 }

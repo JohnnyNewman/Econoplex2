@@ -112,7 +112,7 @@ impl Ride {
     pub fn name(&self, v: &LiveView) -> String {
         v.fighter_words(self.q, self.k).unwrap_or_else(|| {
             let squad = v.squads.get(self.q).map_or("", |s| s.name.as_str());
-            format!("a soldier of {squad}")
+            format!("{} of {squad}", v.rank(self.q, self.k).a())
         })
     }
 
@@ -191,7 +191,11 @@ mod tests {
             let eye = r.eye(&v).unwrap();
             let len = (eye.facing.0.powi(2) + eye.facing.1.powi(2)).sqrt();
             assert!((len - 1.0).abs() < 0.05, "{model:?}: {eye:?}");
-            assert!(r.card(&v).starts_with("Riding with a soldier of archers"));
+            let card = r.card(&v);
+            assert!(
+                card.starts_with("Riding with a ") && card.contains(" of archers"),
+                "{card}"
+            );
         }
     }
 

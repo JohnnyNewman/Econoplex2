@@ -640,6 +640,14 @@ pub struct SoldierBattle {
     profile: Option<Profile>,
     /// Each side's doctrine.
     doctrine: [Doctrine; 2],
+    /// Each commander (`captains.rs`): soldier, rank, and whether they
+    /// were still in the fight (not down, not taken) after the last substep.
+    captains: Vec<(usize, Rank, bool)>,
+    /// Each squad's commanders near enough to steady some of it this
+    /// substep (phase 1): `lifts[auras[q].0..auras[q].1]`, each where they
+    /// stand, their morale per second, and their reach squared.
+    auras: Vec<(u32, u32)>,
+    lifts: Vec<(V2, f32, f32)>,
 }
 
 impl SoldierBattle {
@@ -683,6 +691,9 @@ impl SoldierBattle {
             profile: None,
             widest: [0.0; 2],
             doctrine: [Doctrine::default(); 2],
+            captains: Vec::new(),
+            auras: Vec::new(),
+            lifts: Vec::new(),
         };
         let centres: Vec<(u8, V2)> = specs
             .iter()
@@ -698,7 +709,91 @@ impl SoldierBattle {
             let side = (s.side as usize).min(1);
             b.widest[side] = b.widest[side].max(s.body);
         }
+        for s in &b.squads {
+            for (k, m) in s.spec.members.iter().enumerate() {
+                if m.rank.commands() {
+                    b.captains.push((s.first + k, m.rank, m.fights()));
+                }
+            }
+        }
         b
+    }
+
+    /// Morale per second a soldier at `at` of `side` gets from the
+    /// strongest captain of their side within reach, on their feet and in
+    /// the line (`captains.rs`).
+    fn aura(&self, at: V2, squad: usize) -> f32 {
+        let Some(&(a, b)) = self.auras.get(squad) else {
+            return 0.0;
+        };
+        let mut best = 0.0f32;
+        for &(pos, aura, reach2) in &self.lifts[a as usize..b as usize] {
+            if aura > best && (pos - at).len2() <= reach2 {
+                best = aura;
+            }
+        }
+        best
+    }
+
+    /// Phase 1: for each squad, the commanders of its side in the line
+    /// whose reach touches its box of soldiers (`aura`).
+    fn gather_auras(&mut self) {
+        self.auras.clear();
+        self.lifts.clear();
+        if self.captains.is_empty() {
+            return;
+        }
+        let cp = &self.params.captains;
+        for (q, s) in self.squads.iter().enumerate() {
+            let start = self.lifts.len() as u32;
+            let (lo, hi) = self.boxes[q];
+            if lo.x <= hi.x {
+                for &(i, rank, _) in &self.captains {
+                    let c = &self.soldier[i];
+                    if c.side != s.spec.side || !c.state.in_line() {
+                        continue;
+                    }
+                    let (aura, reach) = cp.aura_of(rank);
+                    let dx = (lo.x - c.pos.x).max(c.pos.x - hi.x).max(0.0);
+                    let dy = (lo.y - c.pos.y).max(c.pos.y - hi.y).max(0.0);
+                    if aura > 0.0 && dx * dx + dy * dy <= reach * reach {
+                        self.lifts.push((c.pos, aura, reach * reach));
+                    }
+                }
+            }
+            self.auras.push((start, self.lifts.len() as u32));
+        }
+    }
+
+    /// Captains who went down or were taken this substep shake those of
+    /// their side within reach (a ruler: all of it), the steadier less.
+    fn captain_falls(&mut self) {
+        let cp = self.params.captains.clone();
+        for c in 0..self.captains.len() {
+            let (i, rank, was) = self.captains[c];
+            let s = &self.squads[self.soldier[i].squad as usize];
+            let up = s.spec.members[i - s.first].fights();
+            self.captains[c].2 = up;
+            if !was || up {
+                continue;
+            }
+            let (shock, reach) = cp.shock_of(rank);
+            let (side, at) = (self.soldier[i].side, self.soldier[i].pos);
+            for j in 0..self.soldier.len() {
+                let me = &self.soldier[j];
+                if j == i
+                    || me.side != side
+                    || !me.state.present()
+                    || (me.pos - at).len2() > reach * reach
+                {
+                    continue;
+                }
+                let steady = self.squads[me.squad as usize].steady;
+                let me = &mut self.soldier[j];
+                me.morale = (me.morale - shock * steady).max(0.0);
+                me.quiet = 0.0;
+            }
+        }
     }
 
     /// The kit table's entry for `kit`, added if it is new.
@@ -1030,6 +1125,7 @@ impl SoldierBattle {
             s.foes_around = lo.x <= hi.x && foes.anyone_around_box(foes.cell(lo), foes.cell(hi));
         }
         self.boxes = boxes;
+        self.gather_auras();
         lap(self, 0);
         // 2. Squad controllers.
         self.command();

@@ -254,6 +254,9 @@ impl SoldierBattle {
         }
         self.fallen = fallen;
         self.broke = broke;
+        if !self.captains.is_empty() {
+            self.captain_falls();
+        }
     }
 
     /// Which of the substep's blows land, into `lands`, with their damage

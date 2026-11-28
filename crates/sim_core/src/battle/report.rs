@@ -307,6 +307,9 @@ pub struct LiveView {
     /// weather (`weather.rs`).
     #[serde(default)]
     pub conditions: Option<String>,
+    /// Each side's commanders: squad, place and rank (`captains.rs`).
+    #[serde(default)]
+    pub captains: Vec<(usize, usize, super::Rank)>,
 }
 
 /// How a soldier is, as the clients draw them.

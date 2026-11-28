@@ -125,6 +125,9 @@ pub struct SquadBattle {
     /// Hits of this phase of the step, by squad, landed together at its end
     /// so that no squad strikes first because it comes first in the list.
     wounds: Vec<(usize, f32)>,
+    /// Each commander (`captains.rs`): squad, place, rank, and whether they
+    /// were still in the fight after the last step.
+    captains: Vec<(usize, usize, Rank, bool)>,
 }
 
 impl SquadBattle {
@@ -167,7 +170,12 @@ impl SquadBattle {
                 s.spec.pos = (p.x, p.y);
             }
         }
+        let captains = captains::roster(&squads.iter().map(|s| s.spec.clone()).collect::<Vec<_>>())
+            .into_iter()
+            .map(|(q, k, r)| (q, k, r, squads[q].spec.members[k].fights()))
+            .collect();
         Self {
+            captains,
             params,
             nav,
             field,
