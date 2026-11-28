@@ -204,14 +204,16 @@ impl SoldierBattle {
             }
             plan.vel = ((to - me) * (1.0 / dt)).clamp_len(top);
             // A defender strikes down over a standing wall a little further.
-            let down = side == 1
-                && self.ring.is_some()
-                && self
-                    .nav
-                    .as_deref()
-                    .is_some_and(|n| n.wall_across(me, self.soldier[t].pos));
-            let lim = reach + if down { p.wall_over } else { 0.0 };
-            if d <= lim + kt.body {
+            let down = |d: f32| {
+                d <= reach + kt.body + p.wall_over
+                    && side == 1
+                    && self.ring.is_some()
+                    && self
+                        .nav
+                        .as_deref()
+                        .is_some_and(|n| n.wall_across(me, self.soldier[t].pos))
+            };
+            if d <= reach + kt.body || down(d) {
                 // Arriving at a run is a charge, for any steady soldier.
                 let running = man.vel.len() >= p.paces(false).1 - 0.1;
                 let steady = matches!(state, SoldierState::Formed | SoldierState::Engaged);

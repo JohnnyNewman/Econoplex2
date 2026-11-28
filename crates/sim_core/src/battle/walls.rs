@@ -226,6 +226,13 @@ impl Ring {
         }
     }
 
+    /// Whether `p` may stand within `m` metres of a piece: in the band
+    /// between the nearest and the furthest of them from the centre.
+    pub fn by_wall(&self, p: V2, m: f32) -> bool {
+        let d = (p - self.centre).len();
+        d >= self.near - m && d <= self.far + m
+    }
+
     /// Whether a ray from `p` crosses the pieces an odd number of times.
     fn crossings(&self, p: V2) -> bool {
         let mut inside = false;
