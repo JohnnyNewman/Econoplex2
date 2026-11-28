@@ -183,13 +183,15 @@ fn defenders_hold(model: BattleModel, rank: captains::Rank, seeds: u64) -> f32 {
 }
 
 /// A captain on the wall heartens the men beside them there as on the
-/// open field: the defenders hold longer, on both models.
+/// open field: the defenders hold longer, on both models, but by a share
+/// as on the open field, not twice as long (`CaptainParams::wall_aura`).
 #[test]
 fn a_captain_on_the_wall_holds_it_longer() {
     for model in [BattleModel::Squads, BattleModel::Soldiers] {
         let none = defenders_hold(model, captains::Rank::Soldier, 12);
         let captain = defenders_hold(model, captains::Rank::Captain, 12);
         assert!(captain > none, "{model:?}: {captain} vs {none}");
+        assert!(captain < 1.3 * none, "{model:?}: {captain} vs {none}");
     }
 }
 

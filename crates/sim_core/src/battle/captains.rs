@@ -10,7 +10,12 @@
 //!   metres of them gets `aura` morale back, up to the morale they came
 //!   with (a rate, scaled by the model's step). On the squad model, a squad
 //!   is within reach when its centre is within `radius` of the captain's
-//!   squad's centre.
+//!   squad's centre. A squad's morale is one number there, so the lift
+//!   reaches all of it at once; at a town's wall, where the losses come
+//!   slowly on both sides, the full lift outruns them and a squad would
+//!   never break, so there every squad gets `wall_aura` of it (the soldier
+//!   model needs no such share: there each man's morale sinks and is lifted
+//!   on its own).
 //! - **Fall.** When a captain goes down or is taken, everyone of their side
 //!   within `shock_radius` loses `shock` morale at once (more for the
 //!   steadier). A ruler's fall shakes their whole side.
@@ -64,6 +69,9 @@ pub struct CaptainParams {
     /// metres, up to the morale each came with.
     pub aura: f32,
     pub radius: f32,
+    /// On the squad model, the share of the aura a squad gets on a field
+    /// with a town's wall.
+    pub wall_aura: f32,
     /// Morale lost at once by those within `shock_radius` metres when a
     /// captain falls or is taken.
     pub shock: f32,
@@ -84,6 +92,7 @@ impl Default for CaptainParams {
             per: 25.0,
             aura: 0.008,
             radius: 25.0,
+            wall_aura: 0.4,
             shock: 0.15,
             shock_radius: 30.0,
             ruler_aura: 2.0,
