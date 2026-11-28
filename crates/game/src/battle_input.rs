@@ -54,6 +54,9 @@ pub enum Demo {
     Inspect,
     /// Riding along with a soldier of yours (ride.rs).
     Ride,
+    /// The pointer on an enemy captain: the tip names them by rank, and
+    /// their banners show (captains.rs).
+    Captain,
 }
 
 impl std::str::FromStr for Demo {
@@ -66,8 +69,9 @@ impl std::str::FromStr for Demo {
             "queue" => Ok(Self::Queue),
             "inspect" => Ok(Self::Inspect),
             "ride" => Ok(Self::Ride),
+            "captain" => Ok(Self::Captain),
             _ => Err(format!(
-                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect or ride"
+                "--rts-demo {s}: ghost, overlay, deploy, queue, inspect, ride or captain"
             )),
         }
     }
@@ -240,6 +244,7 @@ pub fn battle_input(
         }
         Demo::Queue => rts::centre(&v, &controls.rts.selection.squads),
         Demo::Inspect => rts::demo_inspect(&v),
+        Demo::Captain => rts::demo_captain(&v),
         _ => None,
     });
     if let Some(f) = look {
@@ -250,6 +255,8 @@ pub fn battle_input(
     live.commands.extend(commands);
     controls.hint = if controls.demo == Some(Demo::Inspect) {
         rts::demo_inspect(&v).and_then(|at| rts::inspect(&v, &[], at))
+    } else if controls.demo == Some(Demo::Captain) {
+        rts::demo_captain(&v).and_then(|at| rts::inspect(&v, &[], at))
     } else {
         p.and_then(|p| rts::inspect(&v, &controls.rts.selection.squads, p.field?))
     };

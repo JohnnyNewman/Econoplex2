@@ -56,6 +56,9 @@ pub struct PolicyView {
     /// "capture" or "letgo" (as the `doctrine` order takes them).
     pub posture: String,
     pub prisoners: String,
+    /// "lead" when the town's ruler leads its force in person, else "stay".
+    #[serde(default)]
+    pub ruler: String,
     /// Buildings ordered and not yet built.
     pub commissions: u32,
 }
@@ -680,6 +683,12 @@ impl ViewSnapshot {
                             war: format!("{:?}", pol.war).to_lowercase(),
                             posture: format!("{:?}", pol.doctrine.posture).to_lowercase(),
                             prisoners: format!("{:?}", pol.doctrine.prisoners).to_lowercase(),
+                            ruler: if pol.doctrine.ruler_leads {
+                                "lead"
+                            } else {
+                                "stay"
+                            }
+                            .into(),
                             commissions: pol.commissions.len() as u32,
                         }
                     },

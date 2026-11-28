@@ -427,6 +427,9 @@ pub struct Member {
     /// `Pursuit::Capture`): out of the battle, unhurt by it.
     #[serde(default)]
     pub captured: bool,
+    /// Captain, ruler leading in person, or neither (`captains.rs`).
+    #[serde(default)]
+    pub rank: super::Rank,
 }
 
 impl Member {
@@ -483,6 +486,7 @@ impl SquadSpec {
                     fatigue: 0.0,
                     kit: 0,
                     captured: false,
+                    rank: super::Rank::Soldier,
                 };
                 n
             ],

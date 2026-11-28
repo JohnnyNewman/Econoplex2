@@ -271,9 +271,14 @@ mod tests {
         let (mut lost, mut secs) = (0.0, 0.0);
         for seed in 1..=n {
             let (field, specs) = parse_lineup(lineup).unwrap();
+            // Without captains, whose aura would blur what the weather does.
             let p = BattleParams {
                 model,
                 conditions: c,
+                captains: crate::battle::CaptainParams {
+                    per: 0.0,
+                    ..Default::default()
+                },
                 ..BattleParams::default()
             };
             let r = Battle::new(p, field, specs, seed).run();

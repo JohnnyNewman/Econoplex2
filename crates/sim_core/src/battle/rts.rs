@@ -445,6 +445,23 @@ pub fn demo_queue(v: &LiveView, sel: &[usize]) -> Vec<(usize, Command)> {
         .collect()
 }
 
+/// Where `--rts-demo captain` points: on the soldier model at the enemy
+/// captain nearest the player's squads, so the tip names them by rank
+/// (`captains.rs`); else where `--rts-demo inspect` points.
+pub fn demo_captain(v: &LiveView) -> Option<(f32, f32)> {
+    let mine: Vec<usize> = (0..v.squads.len()).filter(|&q| selectable(v, q)).collect();
+    let c = centre(v, &mine)?;
+    let d2 = |p: (f32, f32)| (p.0 - c.0).powi(2) + (p.1 - c.1).powi(2);
+    v.captains
+        .iter()
+        .filter(|&&(q, k, _)| {
+            v.squads.get(q).is_some_and(|s| s.side != v.player_side) && super::ride::up(v, q, k)
+        })
+        .filter_map(|&(q, k, _)| Some(v.frame.soldiers.get(q)?.get(k)?.pos()))
+        .min_by(|&a, &b| d2(a).total_cmp(&d2(b)))
+        .or_else(|| demo_inspect(v))
+}
+
 /// Where `--rts-demo inspect` points: at the enemy squad nearest the
 /// player's squads, at its soldier nearest them on the soldier model.
 pub fn demo_inspect(v: &LiveView) -> Option<(f32, f32)> {
@@ -679,7 +696,8 @@ pub fn soldier_at(v: &LiveView, at: (f32, f32), within: f32) -> Option<(usize, u
 pub fn soldier_words(v: &LiveView, q: usize, k: usize) -> Option<String> {
     let sheet = v.sheets.get(q)?.get(k)?;
     Some(format!(
-        "a soldier of {}: {}",
+        "{} of {}: {}",
+        v.rank(q, k).a(),
         v.squads.get(q)?.name,
         sheet.words()
     ))
@@ -1208,7 +1226,7 @@ mod tests {
         // Pointing at a squad inspects its soldiers too, an enemy's with the hint.
         let own = inspect(&v, &[], at(&v, 0)).unwrap();
         assert!(
-            own.starts_with("a soldier of swordsmen")
+            own.starts_with("a captain of swordsmen")
                 && own.ends_with(": AC 17, +3 to hit, HP 8/8, 1d8+1 slashing"),
             "{own}"
         );
@@ -1242,6 +1260,14 @@ mod tests {
         let words = inspect(&v, &[], (x, y)).unwrap();
         assert!(
             words.starts_with("Mara5, baker, 3 battles\na soldier of"),
+            "{words}"
+        );
+        // A captain is named by rank (captains.rs).
+        let (q, _) = soldier_at(&v, (x, y), 1.0).unwrap();
+        v.captains = vec![(q, 5, Rank::Captain)];
+        let words = inspect(&v, &[], (x, y)).unwrap();
+        assert!(
+            words.starts_with("Captain Mara5, baker, 3 battles\na captain of"),
             "{words}"
         );
     }

@@ -328,7 +328,7 @@ impl Order {
     /// secrets <town> <domain> on|off
     /// army <town> <share>|auto               e.g. army Greenvale 0.1
     /// war <town> auto|defend
-    /// doctrine <town> cautious|balanced|aggressive kill|capture|letgo
+    /// doctrine <town> cautious|balanced|aggressive kill|capture|letgo [lead|stay]
     /// raid <town> <target>
     /// build <town> <building> [<x> <y>]
     /// mint <town> auto|on|off
@@ -414,7 +414,7 @@ impl Order {
                 town: town(t)?,
                 war: if *w == "auto" { War::Auto } else { War::Defend },
             }),
-            ["doctrine", t, posture, prisoners] => Ok(Order::Doctrine {
+            ["doctrine", t, posture, prisoners, lead @ ..] => Ok(Order::Doctrine {
                 town: town(t)?,
                 doctrine: crate::battle::Doctrine {
                     posture: match posture.to_ascii_lowercase().as_str() {
@@ -434,6 +434,17 @@ impl Order {
                         _ => {
                             return Err(format!(
                                 "prisoners are kill, capture or letgo, not `{prisoners}`"
+                            ))
+                        }
+                    },
+                    ruler_leads: match lead {
+                        [] => false,
+                        [l] if l.eq_ignore_ascii_case("lead") => true,
+                        [l] if l.eq_ignore_ascii_case("stay") => false,
+                        _ => {
+                            return Err(format!(
+                                "the ruler is lead or stay, not `{}`",
+                                lead.join(" ")
                             ))
                         }
                     },

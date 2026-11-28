@@ -18,6 +18,7 @@ mod autorun;
 mod battle_input;
 mod battle_price;
 mod battles;
+mod captains;
 mod economy_ui;
 mod forecast;
 mod hud;
@@ -102,6 +103,7 @@ fn main() {
     // DefaultPlugins with the bevy_ui_widgets feature).
     .add_plugins(forecast::ForecastPlugin)
     .add_plugins(ride::RidePlugin)
+    .add_plugins(captains::CaptainsPlugin)
     .add_systems(PreUpdate, ui_compat::update_interaction)
     .add_systems(
         PreUpdate,
