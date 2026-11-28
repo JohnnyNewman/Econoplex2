@@ -24,8 +24,9 @@ fn a_walled_town_has_its_wall_on_the_field() {
     }
 }
 
-/// Attackers at a closed wall batter a breach and the defenders' gate
-/// opens to everyone there; till then no defender stands outside it.
+/// Attackers at a closed wall batter a breach, open to everyone; till
+/// then no defender stands outside it (on the soldier model not one man of
+/// them: their lines deploy wholly inside, and the gate stays shut).
 #[test]
 fn attackers_batter_a_breach_and_defenders_keep_inside_till_then() {
     for model in [BattleModel::Squads, BattleModel::Soldiers] {
@@ -38,6 +39,16 @@ fn attackers_batter_a_breach_and_defenders_keep_inside_till_then() {
                 if b.report().squads[q].side == 1 && b.state(q) == SquadState::Fighting {
                     let p = b.position(q);
                     assert!(ring.inside(V2::new(p.0, p.1)), "{model:?}: {q} at {p:?}");
+                }
+            }
+            let frame = b.frame();
+            for (q, men) in frame.soldiers.iter().enumerate() {
+                if b.report().squads[q].side != 1 {
+                    continue;
+                }
+                for m in men.iter().filter(|m| m.state == FighterState::Standing) {
+                    let p = m.pos();
+                    assert!(ring.inside(V2::new(p.0, p.1)), "{q}: a man at {p:?}");
                 }
             }
             b.step();
@@ -120,6 +131,33 @@ fn rain_spares_the_men_on_the_wall() {
         let (dry, wet) = (lost(model, 0.0), lost(model, 1.0));
         assert!(wet < dry, "{model:?}: {wet} in rain vs {dry} dry");
     }
+}
+
+/// Before the breach both sides trade blows over the wall on the soldier
+/// model too: the defenders strike down at the men battering it, and those
+/// strike back up at them.
+#[test]
+fn soldiers_trade_blows_over_the_wall_before_the_breach() {
+    let lineup = "swordsmen*40,swordsmen*40 vs walled town swordsmen*40,swordsmen*40";
+    let lost = |side: u8, b: &Battle| {
+        b.report()
+            .squads
+            .iter()
+            .filter(|s| s.side == side)
+            .map(|s| s.wounded + s.dead)
+            .sum::<usize>()
+    };
+    let (mut down, mut up) = (0, 0);
+    for seed in 1..=4 {
+        let (field, specs) = parse_lineup(lineup).unwrap();
+        let mut b = Battle::new(params(BattleModel::Soldiers), field, specs, seed);
+        while !b.finished() && b.field().wall_closed() {
+            b.step();
+        }
+        down += lost(0, &b);
+        up += lost(1, &b);
+    }
+    assert!(down > 0 && up > 0, "{down} below, {up} on the wall");
 }
 
 /// The defenders' mean seconds until a squad of theirs breaks (or the

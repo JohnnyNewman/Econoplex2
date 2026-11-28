@@ -1284,36 +1284,48 @@ economy and a line of `Shape::Segment` obstacles in battle.
 - An AI governor orders walls once its town has been raided
   (`walls_after_raids`, 1), has at least `walls_min_pop` (40) residents,
   and has money above its low mark.
-- Walls are saved (`SAVE_VERSION` 18).
+- Walls are saved (`SAVE_VERSION` 19).
 
 **In battle** (`battle/walls.rs`):
 
 - The town's pieces become the field's `walls` (`layout::battle_field`),
-  each with its hit points. A gate is `Gate(1)`: only the defenders pass it,
-  and they keep it shut behind them. A gap never built, or a piece
-  battered to 0, is `Open`.
+  each with its hit points. A standing piece, gate or stretch, is
+  `Blocked`: a gate is shut against the attack, and nobody passes it,
+  the defenders' runners included, until it is battered down. A gap never
+  built, or a piece battered to 0, is `Open`.
 - **Attackers on the soldier model.** Each attacking squad picks a piece:
   the nearest standing one, with a gate counted 30 m nearer. Its men stand
   at the face and strike the piece. Each blow does its damage times
-  `wall_taken`: 0.1 for pierce, 0.25 for slash and 1.0 for blunt, so maces
-  and hammers are best. Archers come close enough to reach the men on the
-  wall, and riders wait 30 m out until the wall is breached.
-- **Defenders on the soldier model.** They man the piece nearest their foe,
-  just inside it. They strike down over it (1.5 m past their reach), with
-  `wall_ground` and cover (`wall_cover`) against arrows, and a man climbing
-  holds no shield. Once a piece falls, the two nearest defending squads
-  plug the breach and the rest fight as anywhere.
+  `wall_taken`: 0.1 for pierce, 0.15 for slash and 1.0 for blunt, so maces
+  and hammers are best. A man who reaches a defender over the piece
+  strikes up at him instead; one who reaches nobody strikes the wall.
+  Archers come close enough to reach the men on the wall, and riders wait
+  30 m out until the wall is breached.
+- **Defenders on the soldier model.** Their lines deploy wholly inside the
+  ring: a wide line where the wall curves steps back until its ends are
+  in. They man the piece their nearest foe batters (or, if he batters
+  none, the piece nearest him), just inside it. They strike down over it
+  `wall_over` (0.5 m) past their reach, with `wall_ground` and cover
+  (`wall_cover`) against arrows; a man below keeps his shield up
+  (`wall_shields`). Once a piece falls, the two nearest defending squads
+  plug the breach side by side and hold it until the enemy squad is 10 m
+  past it (`HOLD`); the rest fight as anywhere.
 - **The squad model** does the same in expected values:
   - the front that meets the enemy over the wall strikes over it, the
-    defenders' down (`wall_strike_down`, 0.65 of it) and the attackers'
+    defenders' down (`wall_strike_down`, 0.8 of it) and the attackers'
     up (`wall_strike_up`, 0.75): on the soldier model, too, only some of
     the men on either side find an enemy within reach over a piece;
   - the rest of an attacking squad's front batters its piece, capped by
     the piece's length and shared with the other squads there;
-  - defenders share out the attackers below them, each striking the one
-    the fewest of its side strike already, as the men along a wall strike
-    whoever stands before them; one squad taking every blow broke before
-    the breach and left its side to fight on one squad short;
+  - squads striking over the wall or through a breach share out the
+    enemies there, each striking the one the fewest of its side strike
+    already, as the men along a wall strike whoever stands before them;
+    one squad taking every blow broke first and left its side to fight on
+    one squad short (six attacking squads in a breach all struck the first
+    defending squad before this);
+  - archers trading arrows over the wall are not locked in melee: they
+    shoot on, and at enemies who trade blows over it, rather than draw
+    their knives;
   - arrows meet the wall's cover only on the defenders' ranks within 4 m
     of it (`COVER`), as on the soldier model, not on a whole squad behind
     it;
@@ -1341,47 +1353,63 @@ economy and a line of `Shape::Segment` obstacles in battle.
 - `--battle "... vs walled town ..."` puts a palisade round the player's
   real town, or uses the town's own wall if it has built any.
 
-**Balance.** `--compare`, 50 seeds, attackers' wins (squad model / soldier
-model):
+**Balance.** `--compare`, 50 seeds, attackers' wins in % (squad model /
+soldier model), before (main at #230, with captains) and after the wall
+balance follow-up:
 
-| Battle | Open town | Walled town |
+| Battle | before | after |
 | --- | --- | --- |
-| `swordsmen*40 ×2 vs swordsmen*40 ×2` | 23 / 19 | 12 / 25 |
-| `spearmen*40 ×4 vs spearmen*40 ×4` | | 22 / 1 |
-| `swordsmen*30,archers*20` mirror | | 4 / 36 |
-| `swordsmen*40 ×6` mirror | | 11 / 11 |
-| `swordsmen*40 ×3 vs swordsmen*40 ×2` | | 50 / 49 |
+| `swordsmen*40 ×2 vs town swordsmen*40 ×2` (no wall) | 52 / 44 | 52 / 44 |
+| `swordsmen*40 ×2` mirror, walled town | 26 / 6 | 22 / 42 |
+| `spearmen*40 ×4` mirror, walled town | 46 / 0 | 28 / 22 |
+| `swordsmen*30,archers*20` mirror, walled town | 2 / 40 | 18 / 40 |
+| `swordsmen*40 ×6` mirror, walled town | 62 / 78 | 28 / 20 |
+| `swordsmen*40 ×3 vs swordsmen*40 ×2`, walled town | 100 / 100 | 98 / 100 |
 
-- **The squad model** gave equal attackers almost nothing (0 of 50 in
-  most mirrors) until its attackers struck up over the wall, its
-  defenders shared out the attackers below, and the cover against arrows
-  was kept to the ranks near the wall. Its two shares of the front that
-  reach over (`wall_strike_up`, `wall_strike_down`) were then set from a
-  sweep of 30 seeds a line-up, to put the melee mirrors in 20–40 %: two
-  squads a side win 12 of 50 (24 %), four spear squads 22 (44 %), six
-  swordsman squads 11 (22 %). The model is close to deterministic, so a
-  small change in either share swings a mirror a long way (two squads a
-  side: 2 of 30 at 0.5 and 0.7, 14 at 1.0 and 0.7). The archers' mirror
-  stays low (4 of 50): the attacking archers lose their duel with the
-  covered archers on the wall and break before the swordsmen breach it.
-  Without the wall's cover they win 16 of 30, so the cover, not the
-  wall, decides it.
-- **The soldier model** depends on the line-up. Two swordsman squads a
-  side take the walled town in half their battles, more than the 19 of 50
-  they win against the same town without a wall: in that line-up the
-  wall does not help the defenders. Swordsmen with archers win 36. Six
-  swordsman squads a side win 11 (22 %). Four spear squads a side almost
-  never break in (1 of 50): the spears fight over the gate at their long
-  reach, the attackers lose more men and break before the gate falls.
-  Spears battering faster (pierce taking 0.25 of a blow, not 0.1) did not
-  change that (1 of 30), and a higher ground for the defenders moved
-  nothing else by more than a seed or two, so neither is in.
+What moved them, on the soldier model first: its defenders had fought
+outside their own wall. A line deployed where the ring curves stood
+partly outside it, walked round to the gate and met the attackers there;
+a squad whose place by the wall lay on a blocked cell of the nav never
+went to it (`Route::next` now plans again to the nearest free spot); and
+a defender picked a man below 1.5 m past his reach but could only
+strike within it. With those fixed the soldier model became the wall
+the design meant, and the attackers could not strike back at all. The
+fairer duel that followed:
 
-The equal-force target of 20–40 % attacker wins holds on the squad model
-(which auto-resolves raids) for the swordsman mirrors, with spears just
-above it (44 %) and archers below (8 %); on the soldier model it holds
-for six squads a side, with two squads a side at 50 %, archers at 72 %
-and spears at 2 %.
+- the men below strike up at whoever they reach over the wall, as on the
+  squad model (`wall_strike_up`), and keep their shields up;
+- the defenders strike down 0.5 m past their reach, not 1.5 m: four spear
+  squads a side went from 0 to 20 % at 0.5 m (sweeps of 30 seeds; 1.0 m:
+  3 %);
+- slash batters a wall at 0.15 of a blow, not 0.25: two swordsman squads
+  breached a gate before the defenders had struck much, and then won
+  two thirds of their battles;
+- defenders man the stretch their foe batters, and plug a breach side by
+  side and hold it.
+
+A share of attackers who batter whatever they reach over the wall (the
+"battering share" for spears), and a cap on how far any blow reaches over
+it (a spear no longer than a sword), were tried and left out: every
+battering share above 0 cost the attackers (spears 63 % at 0, 23 % at
+0.25, 0 % at 0.5 on one sweep), and a cap of 2–2.5 m let four spear squads
+win 86–100 %. The squad model then needed `wall_strike_down` 0.8 (from
+0.65) and the sharing of blows in a breach: before it, six squads a side
+stood as two heaps at the gate and every attacker struck the same
+defender.
+
+The archers' mirror on the squad model is just below the band (18 %) and
+two swordsman squads on the soldier model at its top (42 %), both within
+a sampling error of 7 points at 50 seeds. A lower cover against arrows
+(`wall_cover` 1.0 or 1.5) did not move the squad model's archers.
+
+**Captains on the wall.** A defending captain made near unkillable, 30
+defenders against 80 attackers (`a_captain_on_the_wall_holds_it_longer`),
+holds the wall 618 s against 288 s without one on the squad model, 356 s
+against 340 s on the soldier model; in the open (`captains.rs`) the two
+models' captains are alike (141 against 136 s, 160 against 151 s). The
+squad model's aura makes up a squad's whole morale loss while it loses
+men slowly, as it does on a wall; on the soldier model each man still
+breaks under his own wounds. That is left for the captains' own tuning.
 
 **In the economy, measured.** 16 seeds × 30 years against main (#221):
 

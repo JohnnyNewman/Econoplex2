@@ -967,6 +967,23 @@ impl SoldierBattle {
                 s.anchor.x.min(w - WALL_HALF - 0.5)
             };
         }
+        // Defenders of a town's wall stand wholly inside it: a wide line
+        // where the wall curves steps back until its ends are in.
+        if let Some(ring) = self.ring.as_ref().filter(|_| s.spec.side == 1) {
+            for _ in 0..60 {
+                let s = &self.squads[c];
+                let out = (first..first + n).any(|i| {
+                    let m = &self.soldier[i];
+                    !ring.inside(s.slot(m.file, m.rank))
+                });
+                if !out {
+                    break;
+                }
+                let s = &mut self.squads[c];
+                s.anchor -= s.facing;
+            }
+        }
+        let s = &mut self.squads[c];
         if let Some(nav) = &self.nav {
             s.anchor = nav.free_spot(s.anchor, s.spec.side);
         }

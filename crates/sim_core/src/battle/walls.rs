@@ -6,12 +6,16 @@
 //!   ([`Ring::assault`]) and batter it from outside: the members at it who
 //!   strike nobody strike the wall instead, by their weapon's damage times
 //!   `BattleParams::wall_taken` (blunt best). At no hit points it is a
-//!   breach (`Passage::Open`), and every way is planned again.
-//! - **Defenders** stand inside it ([`Field::defenders_spot`]). While it is
-//!   closed they man it where the enemy comes ([`Ring::man`]); once it has a
-//!   breach, the nearest go to plug it. They strike down over a stretch at
-//!   a man below (the higher ground, `wall_ground`), and he cannot strike
-//!   back or hold up his shield; arrows at them from outside meet its cover
+//!   breach (`Passage::Open`), and every way is planned again. A gate is
+//!   shut against the attack: nobody passes it till it is battered down.
+//! - **Defenders** stand wholly inside it ([`Field::defenders_spot`]).
+//!   While it is closed they man the stretch their nearest enemy batters
+//!   ([`Ring::man`] where he batters none); once it has a breach, the
+//!   nearest go to plug it, side by side, and hold it till the enemy is
+//!   `HOLD` metres past it. They strike down over a stretch at a man below
+//!   (`wall_over` past their reach, the higher ground `wall_ground`), and
+//!   he strikes back up at whoever he reaches, his shield up only with
+//!   `wall_shields`; arrows at them from outside meet its cover
 //!   (`wall_cover`).
 //!
 //! A gap (a stretch the town has not built yet) is a breach from the start.
@@ -30,13 +34,11 @@ pub struct WallHp {
 }
 
 impl WallHp {
-    /// Who passes it as it stands: nobody, the defenders (a gate they
-    /// hold), or everybody (a breach or a gap).
+    /// Who passes it as it stands: nobody (a gate is shut against the
+    /// attack), or everybody (a breach or a gap).
     pub fn passage(&self) -> Passage {
         if self.hp <= 0.0 {
             Passage::Open
-        } else if self.gate {
-            Passage::Gate(1)
         } else {
             Passage::Blocked
         }
@@ -299,8 +301,9 @@ const GATE_PULL: f32 = 30.0;
 /// it from inside.
 pub(crate) const ASSAULT_OFF: f32 = 0.8;
 pub(crate) const MAN_OFF: f32 = 0.8;
-/// Metres past his reach a defender on the wall strikes down at a man below.
-pub(crate) const OVER_WALL: f32 = 1.5;
+/// Metres past a breach an enemy squad's centre comes before the defenders
+/// who plug it fight him as anywhere.
+pub(crate) const HOLD: f32 = 10.0;
 /// Metres behind a town's wall that a defender has its cover against
 /// arrows from below: no further than his last metres toward the archer.
 pub(crate) const COVER: f32 = 4.0;

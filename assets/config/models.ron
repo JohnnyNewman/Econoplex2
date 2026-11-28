@@ -391,9 +391,11 @@
         wall_cover: 2.0,           // armour class a man on the wall gains against arrows from below
         wall_ground: 2.0,          // attack bonus of his blows on a man climbing it (the higher ground)
         breach_width: 6.0,         // m of gate or breach attackers fight through
-        wall_taken: (0.1, 0.25, 1.0), // share of a blow's pierce, slash, blunt damage a town wall takes
+        wall_taken: (0.1, 0.15, 1.0), // share of a blow's pierce, slash, blunt damage a town wall takes
         wall_strike_up: 0.75,      // squad model: share of the attackers at a wall who strike a defender over it,
-        wall_strike_down: 0.65,    // and of the defenders on it who strike down at them
+        wall_strike_down: 0.8,     // and of the defenders on it who strike down at them
+        wall_over: 0.5,            // m past his reach a defender strikes down over a wall
+        wall_shields: true,        // a man below a wall keeps his shield up against blows from above
         skirmish_distance: 40.0,   // m: skirmishing archers back away from enemies this close
         cautious_wait: 120.0,      // m: a cautious side holds until an enemy is this close
         // Weather and terrain that bite (battle/weather.rs): each a share at the
