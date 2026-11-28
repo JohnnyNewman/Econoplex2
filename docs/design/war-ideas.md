@@ -222,6 +222,30 @@ In 3D, follow one soldier at eye level through the fight. It's mostly for show
 
 - **Builds on:** per-soldier live positions and the 3D camera.
 - **Size:** small.
+- **Built** (`battle/ride.rs`, shared; game3d and game `ride.rs`):
+  - **Who.** `J`, or the button on the card while a squad of yours is
+    selected, rides with the soldier of yours under the
+    pointer, else the one nearest the middle of the first selected squad
+    (`Ride::start`).
+  - **Following.** Each frame `Ride::follow` checks they are still in the
+    fight (on their feet or running, not down or fled). When they fall the
+    ride goes on with the comrade nearest them, of their squad if one is
+    left, else of their side; with nobody left, or once the battle has
+    left the field, the ride is over. `Ride::eye` gives where their eyes are and the way
+    they look: the soldier themself on the soldier model, the middle of
+    their squad looking along its front on the squad model.
+  - **3D.** The camera eases down from the strategy view to their
+    figure's eyes (higher on a horse), a little ahead of its head and
+    looking their way, and eases on to the next comrade when one falls. While
+    riding, the near plane comes in and the tilt-shift blur is off. `J`
+    again or "Back to the field" gives back the strategy camera, looking
+    at where the ride ended.
+  - **2D.** The camera closes in on the rider, keeps them in the middle,
+    and rings them with a line the way they face.
+  - **The card** (`Ride::card`), above the price ticker in 3D and at
+    the lower right in 2D: "Riding with Mara, baker, 3 battles", their squad and hit
+    points (and "running" when they run), and who fell before them.
+  - `--rts-demo ride` starts a ride by itself, for screenshots.
 
 ## 10. Town walls and gates
 

@@ -48,6 +48,7 @@ mod nav;
 mod obstacle_tests;
 mod price;
 mod report;
+pub mod ride;
 pub mod rts;
 pub mod rules;
 pub mod soldiers;

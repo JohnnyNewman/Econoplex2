@@ -159,8 +159,9 @@ pub fn parse() -> GameArgs {
                      --battle LINEUP  fight a line-up on battle.model and play it back\n\
                      --rts-demo WHAT  in a live battle, show `ghost` (your squads selected, a line\n\
                      \x20                laid out ahead of them), `overlay` (morale and fatigue), `deploy`\n\
-                     \x20                (the zone and a line dragged in it; with --shot-battle 0) or\n\
-                     \x20                `queue` (two waypoints queued for each squad, and their paths)"
+                     \x20                (the zone and a line dragged in it; with --shot-battle 0),\n\
+                     \x20                `queue` (two waypoints queued for each squad, and their paths)\n\
+                     \x20                or `ride` (the camera rides along with a soldier of yours)"
                 );
                 std::process::exit(0);
             }
