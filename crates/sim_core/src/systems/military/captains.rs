@@ -16,10 +16,12 @@ pub(super) fn appoint(
     ruler_leads: [bool; 2],
 ) {
     crate::battle::captains::appoint(specs, &params.battle.captains, ruler_leads, |q, k, m| {
+        // A mercenary (no townsperson) commands only where no townsperson
+        // can, and never as the ruler.
         let battles = groups
             .get(q)
             .and_then(|g| g.1.get(k))
-            .map_or(0.0, |&i| store.battles[i as usize] as f32);
+            .map_or(-1000.0, |&i| store.battles[i as usize] as f32);
         battles + m.skill
     });
 }
@@ -37,7 +39,10 @@ pub(super) fn ruler_fate(
     towns_of: [usize; 2],
 ) -> Vec<usize> {
     let mut lost = Vec::new();
-    for (g, (side, _)) in groups.iter().enumerate() {
+    for (g, (side, people)) in groups.iter().enumerate() {
+        if people.is_empty() {
+            continue;
+        }
         for (k, m) in b.members(g).iter().enumerate() {
             if m.rank == Rank::Ruler && (m.captured || b.dies(g, k)) {
                 lost.push(towns_of[(*side as usize).min(1)]);
@@ -59,6 +64,7 @@ pub(super) fn ruler_fate(
             }
         }
         towns.0[t].war.rulers_lost += 1;
+        crate::war_finance::lose_war(&mut towns.0[t], crate::war_finance::Loss::Ruler, params);
     }
     lost
 }

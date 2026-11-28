@@ -100,6 +100,11 @@ pub(super) fn battle(
         towns.0[attacker].policy.doctrine,
         towns.0[d].policy.doctrine,
     ];
+    // Mercenaries march with the raid, and defend a town they are in.
+    let hired = [
+        crate::war_finance::fighting(&towns.0[attacker], true),
+        crate::war_finance::fighting(&towns.0[d], false),
+    ];
     let (won, fallen_a, fallen_d, fought) = field_battle(
         store,
         db,
@@ -109,6 +114,7 @@ pub(super) fn battle(
         &raid.soldiers,
         &defenders,
         &militia,
+        [&hired[0], &hired[1]],
         field,
         doctrines,
         seed,
@@ -128,6 +134,7 @@ pub(super) fn battle(
     }
     if let Some((b, groups)) = &fought {
         super::captains::ruler_fate(b, groups, towns, store, params, [attacker, d]);
+        crate::war_finance::after_battle(b, groups, towns, [attacker, d], params);
         take_prisoners(commands, raid, attacker, towns, store, rng, b, groups);
         // The dead's kit, for the side holding the field (loot.rs).
         let def_of = |e: Entity| gear_defs.get(e).ok().map(|p| p.def);
@@ -194,8 +201,10 @@ pub(super) fn aftermath(
         attack,
         defense,
     } = outcome;
-    // Civilians are hurt when the defense breaks.
+    // Civilians are hurt when the defense breaks, and the defenders' trust
+    // in their rulers with it (war_finance.rs).
     if won {
+        crate::war_finance::lose_war(&mut towns.0[d], crate::war_finance::Loss::Defence, params);
         for &i in &towns.0[d].residents {
             let i = i as usize;
             if store.activity[i] != Activity::Soldier
@@ -303,6 +312,11 @@ pub(super) fn aftermath(
                 }
             }
             towns.0[d].ruler = Some(attacker as u16);
+            crate::war_finance::lose_war(
+                &mut towns.0[d],
+                crate::war_finance::Loss::Conquest,
+                params,
+            );
             towns.0[attacker].war.conquests += 1;
             towns.0[d].war.conquered += 1;
         }
@@ -376,6 +390,7 @@ fn field_battle(
     attackers: &[u32],
     defenders: &[u32],
     militia: &[u32],
+    hired: [&[crate::war_finance::Company]; 2],
     field: crate::battle::Field,
     doctrines: [crate::battle::Doctrine; 2],
     seed: u64,
@@ -383,7 +398,7 @@ fn field_battle(
 ) -> FieldOutcome {
     let bp = &params.battle;
     let (mut b, groups) = match setup_field_battle(
-        store, db, params, bp.model, field, fight, gear_defs, attackers, defenders, militia,
+        store, db, params, bp.model, field, fight, gear_defs, attackers, defenders, militia, hired,
         doctrines, seed,
     ) {
         Setup::Decided(won) => return (won, 0, 0, None),
@@ -400,7 +415,7 @@ fn field_battle(
             day,
         }) => {
             let walls = b.replay_walls();
-            let people = fighters(store, db, params, &groups);
+            let people = fighters(store, db, params, &groups, &b);
             let r = b.record(5.0);
             log.costs
                 .push(cost(&b, &people, day, attacker, town as usize));
@@ -443,8 +458,10 @@ pub(super) enum Setup {
 }
 
 /// Groups each side's people by what they carry (weapon, mount) into squads,
-/// the militia as its own, and sets up the battle on `model`. Each member
-/// keeps their own kit, and their fatigue, for the soldier model.
+/// the militia as its own, each side's mercenary companies (`hired`) as
+/// theirs, with no townsfolk in them, and sets up the battle on `model`.
+/// Each member keeps their own kit, and their fatigue, for the soldier
+/// model.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn setup_field_battle(
     store: &AgentStore,
@@ -457,6 +474,7 @@ pub(super) fn setup_field_battle(
     attackers: &[u32],
     defenders: &[u32],
     militia: &[u32],
+    hired: [&[crate::war_finance::Company]; 2],
     doctrines: [crate::battle::Doctrine; 2],
     seed: u64,
 ) -> Setup {
@@ -595,7 +613,23 @@ pub(super) fn setup_field_battle(
         })
         .collect();
     let mut specs = specs;
-    let groups_of: Vec<(u8, Vec<u32>)> = groups.iter().map(|(k, p)| (k.0, p.clone())).collect();
+    let mut groups_of: Vec<(u8, Vec<u32>)> = groups.iter().map(|(k, p)| (k.0, p.clone())).collect();
+    if crate::war_finance::field_companies(&mut specs, &mut groups_of, hired, db, params) {
+        // Each side's line again, with its companies in it.
+        let mut index = [0.0f32; 2];
+        let count = |side: u8| specs.iter().filter(|s| s.side == side).count().max(1) as f32;
+        let counts = [count(0), count(1)];
+        for s in specs.iter_mut() {
+            let k = (s.side as usize).min(1);
+            let y = field.height * (index[k] + 0.5) / counts[k];
+            index[k] += 1.0;
+            s.pos = if s.side == 0 {
+                (field.width * 0.15, y)
+            } else {
+                field.defenders_spot(y)
+            };
+        }
+    }
     let leads = doctrines.map(|d| d.ruler_leads);
     super::captains::appoint(&mut specs, &groups_of, store, params, leads);
     if !specs.iter().any(|s| s.side == 0) {

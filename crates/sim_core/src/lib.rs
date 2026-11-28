@@ -37,6 +37,7 @@ pub mod store;
 pub mod systems;
 pub mod terrain;
 pub mod trust;
+pub mod war_finance;
 pub mod world;
 
 use bevy_ecs::prelude::*;
@@ -135,6 +136,7 @@ pub fn build_economy_schedule() -> Schedule {
                 organize::organize,
                 profile::mark::<8>,
                 military::military,
+                crate::war_finance::finance,
                 crate::walls::upkeep.run_if(env::day_start),
                 profile::mark::<9>,
                 migrate::migrate,
@@ -298,10 +300,11 @@ impl Simulation {
 
     /// Queue a text order (see [`policy::Order::parse`]) for the next step.
     pub fn order(&mut self, text: &str) -> Result<(), String> {
-        let order = policy::Order::parse(
+        let order = policy::Order::parse_with(
             text,
             self.world.resource::<Db>(),
             self.world.resource::<Towns>(),
+            &self.world.resource::<world::Params>().war_finance.companies,
         )?;
         self.world
             .resource_mut::<policy::OrderQueue>()

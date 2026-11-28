@@ -123,10 +123,14 @@ fn main() {
             });
     }
     for text in &args.orders {
-        let order = sim_core::policy::Order::parse(
+        let order = sim_core::policy::Order::parse_with(
             text,
             app.world().resource::<sim_core::Db>(),
             app.world().resource::<sim_core::Towns>(),
+            &app.world()
+                .resource::<sim_core::world::Params>()
+                .war_finance
+                .companies,
         )
         .unwrap_or_else(|e| {
             eprintln!("error: {e}");

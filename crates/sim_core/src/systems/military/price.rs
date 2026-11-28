@@ -63,16 +63,28 @@ pub fn day_in_loaves(db: &Db, params: &Params, r: usize) -> f32 {
     added / bread
 }
 
-/// Each squad's people as fighters (`groups`: each squad's side and people).
+/// Each squad's people as fighters (`groups`: each squad's side and
+/// people); a mercenary company's men (a squad of `b` with no townsfolk)
+/// as mercenaries (`war_finance.rs`).
 pub(super) fn fighters(
     store: &AgentStore,
     db: &Db,
     params: &Params,
     groups: &[(u8, Vec<u32>)],
+    b: &crate::battle::Battle,
 ) -> Vec<Vec<Fighter>> {
     groups
         .iter()
-        .map(|(_, people)| {
+        .enumerate()
+        .map(|(q, (_, people))| {
+            if people.is_empty() {
+                return b
+                    .members(q)
+                    .iter()
+                    .enumerate()
+                    .map(|(k, m)| crate::war_finance::fighter(q, k, m.experience as u16))
+                    .collect();
+            }
             people
                 .iter()
                 .map(|&i| fighter(store, db, params, i))

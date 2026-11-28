@@ -249,6 +249,77 @@ bonds. Lose the war, and your currency and your citizens' trust both drop.
 
 - **Builds on:** per-ruler currencies and exchange rates.
 - **Size:** medium.
+- **Built** (`war_finance.rs`; parameters in `war_finance` in models.ron):
+  - **Mercenaries.** A pool of four companies is for hire (the Grey
+    Company's pikes, the Free Lances, the Red Bolts' crossbows, the Iron
+    Axes), each by one town at a time.
+    - **Price.** A man's day costs `pay` (1.5) in the common unit, times
+      1 + `demand` × the share of the pool already hired, in the hiring
+      town's coin at its value. A coin worth half pays twice as much of
+      itself. A company takes `bounty_days` (10) of pay up front.
+    - **Fighting.** A company marches with its town's raids, and defends
+      the town while it is at home, as a squad of its own on the field with
+      its own kit. The raid planner's forecast counts the companies on both
+      sides.
+    - **Losses.** Its dead and captured are not townsfolk. They leave the
+      company (a company under `min_men` breaks up), are counted apart
+      (`Finance::fallen`, not `war.fallen`), and the price-of-battle ticker
+      names them "mercenary", with no week's work lost. A mercenary is a
+      captain only where no townsperson can be, and never the ruler.
+    - **Pay.** A company is paid each step from the treasury. It takes no
+      coin worth less than `accept_coin` (0.5), and leaves once it is owed
+      `desert_days` (15) of pay (a town that only holds coin can also run
+      dry).
+    - **Where the coin goes.** The companies hold what they are paid as
+      the town's coin abroad (`Finance::purse`), which weighs on its
+      exchange rate like any coin held abroad. Each day they spend `spend`
+      (2%) of it on the town's goods (not food, buildings, tools or
+      weapons), which leave with them. Money is conserved.
+  - **War bonds.** A ruler borrows its own coin from its residents at a
+    yearly rate over a term, repaid in instalments with interest (the
+    firms' `Loan`).
+    - **Who lends.** Each adult lends `bond_uptake` (0.2) × trust × (1 +
+      `bond_rate_pull` × rate) of their savings above `savings_floor` (20),
+      at most half of it.
+    - **Repayment.** A dead lender's share stays in the treasury. An
+      instalment the treasury cannot pay is a default and costs
+      `trust_default` (0.15) of trust.
+  - **Trust.** Each town's citizens' trust in their rulers, 1 at the start.
+    - **What costs it.** A defence lost costs 0.1, being conquered another
+      0.25, and the ruler killed or taken leading in person 0.2.
+    - **The coin.** A loss knocks the coin's value down at once by
+      `coin_shock` (0.5) per trust lost, with towns issuing their own coin.
+      The exchange rate then aims at trust^`trust_weight` of where it
+      would.
+    - **Recovery.** Trust comes back at `trust_recovery` (0.2%) of the gap
+      a day.
+    - **What it changes.** While it is short of 1, its people lose
+      `trust_mood` × (1 − trust) happiness a day, and they lend less.
+  - **AI governors.**
+    - **Hiring.** Hire the next free company while the largest army next
+      door is more than 1.5 times their soldiers and mercenaries (at most
+      two, with their coin worth 0.7 or more and trust 0.4 or more). Let
+      the last go once the rest are 1.2 times that army, the coin is too
+      weak, or the town is conquered.
+    - **Borrowing.** While money is short (prices rising, or a treasury
+      low), issue 120 days of the companies' pay in war bonds at 8% over
+      two years.
+  - **Player controls.** Orders `hire <town> [<company>]`, `dismiss
+    <town>` and `bonds <town> <amount> [<rate> <days>]`. Both clients'
+    governance panels have a "mercenaries" row (hire, dismiss, the
+    companies hired and the next one's day's pay) and a "war bonds" row
+    (issue `bond_per_head` per resident, bonds owed, trust).
+  - **Measured.** The batch table has columns money (each town's coin in
+    circulation per resident), coin lo and coin hi (the weakest and
+    strongest coin at the end), trust, bonds (owed per resident) and hires
+    (companies hired over the run). Over 16 seeds and 30 years (main
+    first, then with this): money 259 and 228 per resident (± 134 and 118
+    between seeds), coin lo 0.65 and 0.38, coin hi 1.16 and 1.12. With it,
+    trust ends at 0.77 on average, bonds owed at 0.16 per resident, and 2.9
+    companies are hired per run. Happiness is 0.36 on both, and the health
+    bands hold: the end-of-winter reserve is 5.5 months, against 5.9.
+    Towns that lose wars now end with weaker coin. The weakest coin is
+    worth about 0.4 of the common unit, against 0.65 on main.
 
 ## 9. Ride along with a soldier
 

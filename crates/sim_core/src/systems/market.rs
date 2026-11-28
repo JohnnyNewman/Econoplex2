@@ -503,7 +503,13 @@ pub fn settle(
     }
 
     if trade_round {
-        exchange_rates(&mut towns, &store, mp, cal.every(mp.trade_interval));
+        exchange_rates(
+            &mut towns,
+            &store,
+            mp,
+            &params.war_finance,
+            cal.every(mp.trade_interval),
+        );
     }
 
     food_imports(&mut towns, &db, &params, &terrain, trade_round);
@@ -1047,6 +1053,7 @@ fn exchange_rates(
     towns: &mut Towns,
     store: &AgentStore,
     mp: &crate::config::MarketParams,
+    fp: &crate::war_finance::WarFinanceParams,
     cal: crate::calendar::Calendar,
 ) {
     if mp.treasury != crate::config::Treasury::Issues {
@@ -1059,7 +1066,9 @@ fn exchange_rates(
         let abroad: f32 = (0..n)
             .filter(|&t| t != c)
             .map(|t| towns.0[t].holds(c).coins().max(0.0))
-            .sum();
+            .sum::<f32>()
+            // What mercenaries hold of it (war_finance.rs).
+            + towns.0[c].finance.purse.coins().max(0.0);
         let home: f32 = towns.0[c]
             .residents
             .iter()
@@ -1067,7 +1076,8 @@ fn exchange_rates(
             .sum::<f32>()
             + towns.0[c].treasury.coins().max(0.0);
         let share = abroad / (abroad + home).max(1e-3);
-        *target = 1.0 / (1.0 + ex.pressure * share);
+        // A coin aims lower while its citizens' trust is short.
+        *target = crate::war_finance::trust_factor(&towns.0[c], fp) / (1.0 + ex.pressure * share);
     }
     // Relative to the others: the common unit is the average coin.
     let mean = targets.iter().sum::<f32>() / n.max(1) as f32;

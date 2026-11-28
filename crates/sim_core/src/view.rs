@@ -98,6 +98,9 @@ pub struct TownView {
     /// The town this one pays tribute to, if conquered.
     pub ruler: Option<u16>,
     pub policy: PolicyView,
+    /// Mercenaries, war bonds and citizens' trust (`war_finance.rs`).
+    #[serde(default)]
+    pub finance: crate::war_finance::FinanceView,
     /// The town's culture, one value per ideological axis (0..1, 0.5 neutral;
     /// see `decision::culture`).
     #[serde(default)]
@@ -703,6 +706,10 @@ impl ViewSnapshot {
                             walls_all: t.walls.standing().1 as u32,
                         }
                     },
+                    finance: world
+                        .get_resource::<crate::world::Params>()
+                        .map(|p| crate::war_finance::view(towns, ti, p))
+                        .unwrap_or_default(),
                     exports: t.ledger.exports.clone(),
                     market: (0..t.stock.len())
                         .filter(|&p| t.stock[p] > 0.5)

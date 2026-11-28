@@ -23,6 +23,8 @@
 //!   (cautious, balanced or aggressive) and what they do to enemies who run
 //!   (kill, capture or let go), in every battle it fights; a live battle
 //!   starts from it as its squads' stances.
+//! - **Mercenaries and war bonds**: hire a company from the pool, let the
+//!   last one go, or borrow from the town's residents (`war_finance.rs`).
 //! - **Construction**: a commissioned building is paid for at full price whatever
 //!   the market thinks, and goes up where the order placed it.
 
@@ -288,6 +290,24 @@ pub enum Order {
         rate: f32,
         days: u32,
     },
+    /// Hire a mercenary company (`war_finance.companies`; `None`: the first
+    /// free one).
+    Hire {
+        town: u16,
+        company: Option<u16>,
+    },
+    /// Let the last company hired go.
+    Dismiss {
+        town: u16,
+    },
+    /// Borrow `amount` from the town's residents in war bonds, at a yearly
+    /// `rate` over `days` (`None`: the governors' defaults).
+    Bonds {
+        town: u16,
+        amount: f32,
+        rate: Option<f32>,
+        days: Option<f32>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -322,7 +342,10 @@ impl Order {
             | Order::Granary { town, .. }
             | Order::Reserve { town, .. }
             | Order::Stockpile { town, .. }
-            | Order::Walls { town, .. } => town,
+            | Order::Walls { town, .. }
+            | Order::Hire { town, .. }
+            | Order::Dismiss { town }
+            | Order::Bonds { town, .. } => town,
         }
     }
 
@@ -348,8 +371,21 @@ impl Order {
     /// walls <town> on|off                   build a wall round the town and mend it
     /// loan <town> <firm> <amount> <rate> <days>  e.g. loan Ironhold smithy 100 0.1 240
     ///   (a firm is named by its building, nature site or guild domain)
+    /// hire <town> [<company>]                e.g. hire Greenvale grey (a mercenary company)
+    /// dismiss <town>                         let the last company hired go
+    /// bonds <town> <amount> [<rate> <days>]  e.g. bonds Greenvale 500 0.08 720 (war bonds)
     /// ```
     pub fn parse(text: &str, db: &Db, towns: &Towns) -> Result<Order, String> {
+        Self::parse_with(text, db, towns, &[])
+    }
+
+    /// `parse`, naming mercenary companies from `companies` (`hire`).
+    pub fn parse_with(
+        text: &str,
+        db: &Db,
+        towns: &Towns,
+        companies: &[crate::war_finance::CompanyDef],
+    ) -> Result<Order, String> {
         let w: Vec<&str> = text.split_whitespace().collect();
         let town = |name: &str| {
             towns
@@ -546,6 +582,33 @@ impl Order {
                     _ => Minting::Auto,
                 },
             }),
+            ["hire", t] => Ok(Order::Hire {
+                town: town(t)?,
+                company: None,
+            }),
+            ["hire", t, c] => Ok(Order::Hire {
+                town: town(t)?,
+                company: Some(
+                    companies
+                        .iter()
+                        .position(|d| d.id.eq_ignore_ascii_case(c))
+                        .ok_or_else(|| format!("no mercenary company `{c}`"))?
+                        as u16,
+                ),
+            }),
+            ["dismiss", t] => Ok(Order::Dismiss { town: town(t)? }),
+            ["bonds", t, amount, rest @ ..] if rest.is_empty() || rest.len() == 2 => {
+                let (rate, days) = match rest {
+                    [r, d] => (Some(number(r)?.max(0.0)), Some(number(d)?.max(1.0))),
+                    _ => (None, None),
+                };
+                Ok(Order::Bonds {
+                    town: town(t)?,
+                    amount: number(amount)?.max(0.0),
+                    rate,
+                    days,
+                })
+            }
             ["raid", t, target] => Ok(Order::Raid {
                 town: town(t)?,
                 target: town(target)?,
@@ -687,6 +750,26 @@ pub fn apply_orders(
             }
             Order::Raid { town: t, target } => {
                 p.raid_order = (target != t).then_some(target);
+            }
+            Order::Hire { company, .. } => {
+                use crate::war_finance::FinanceOrder;
+                town.finance.orders.push(FinanceOrder::Hire(company));
+            }
+            Order::Dismiss { .. } => {
+                use crate::war_finance::FinanceOrder;
+                town.finance.orders.push(FinanceOrder::Dismiss);
+            }
+            Order::Bonds {
+                amount, rate, days, ..
+            } => {
+                let ai = &params.war_finance.ai;
+                town.finance
+                    .orders
+                    .push(crate::war_finance::FinanceOrder::Bonds {
+                        amount,
+                        rate: rate.unwrap_or(ai.bond_rate),
+                        days: days.unwrap_or(ai.bond_term),
+                    });
             }
             Order::Build { building, pos, .. } => {
                 // Nothing is built in a river or off the map.

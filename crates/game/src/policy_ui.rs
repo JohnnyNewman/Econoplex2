@@ -100,6 +100,11 @@ pub enum Action {
     Prisoners,
     /// The ruler leading in person, or staying home.
     Ruler,
+    /// Hire the next free mercenary company, let the last one go, or issue
+    /// war bonds (war_finance.rs).
+    Hire,
+    Dismiss,
+    Bonds,
     RaidTarget(i32),
     Raid,
     BuildType(i32),
@@ -127,6 +132,8 @@ pub enum Field {
     ArmyShare,
     War,
     Doctrine,
+    Mercenaries,
+    Bonds,
     RaidTarget,
     BuildType,
     Commissions,
@@ -288,6 +295,15 @@ pub fn spawn_policy_panel(
                 button(r, "ruler", Action::Ruler);
                 value(r, Field::Doctrine, 260.0);
             });
+            row(p, "Mercenaries", &|r| {
+                button(r, "hire", Action::Hire);
+                button(r, "dismiss", Action::Dismiss);
+                value(r, Field::Mercenaries, 380.0);
+            });
+            row(p, "War bonds", &|r| {
+                button(r, "issue", Action::Bonds);
+                value(r, Field::Bonds, 300.0);
+            });
             row(p, "Raid", &|r| {
                 button(r, "<", Action::RaidTarget(-1));
                 value(r, Field::RaidTarget, 190.0);
@@ -423,6 +439,18 @@ pub fn policy_buttons(
                     Action::Ruler => Some(Order::Doctrine {
                         town,
                         doctrine: policy.doctrine.toggle_ruler(),
+                    }),
+                    Action::Hire => Some(Order::Hire {
+                        town,
+                        company: None,
+                    }),
+                    Action::Dismiss => Some(Order::Dismiss { town }),
+                    Action::Bonds => Some(Order::Bonds {
+                        town,
+                        amount: sim_core::war_finance::view(&towns, town as usize, &params)
+                            .bond_offer,
+                        rate: None,
+                        days: None,
                     }),
                     Action::RaidTarget(d) => {
                         cursor.raid_target = step(cursor.raid_target, d, others.len() as i32);
@@ -578,6 +606,10 @@ pub fn update_policy_panel(
             Field::Doctrine => sim_core::battle::doctrine_words(p.doctrine)
                 .trim_start_matches("doctrine ")
                 .to_string(),
+            Field::Mercenaries => {
+                sim_core::war_finance::view(&towns, t as usize, &params).mercenaries_words()
+            }
+            Field::Bonds => sim_core::war_finance::view(&towns, t as usize, &params).bonds_words(),
             Field::RaidTarget => match p.raid_order {
                 Some(o) if town.squad.len() < params.military.min_raid_squad => format!(
                     "{} (needs {} soldiers)",
@@ -1009,6 +1041,15 @@ mod tests {
                 Action::Ruler => assert!(matches!(
                     one(&orders),
                     Order::Doctrine { doctrine, .. } if doctrine.ruler_leads
+                )),
+                Action::Hire => assert!(matches!(
+                    one(&orders),
+                    Order::Hire { town: t, .. } if t == town
+                )),
+                Action::Dismiss => assert!(matches!(one(&orders), Order::Dismiss { .. })),
+                Action::Bonds => assert!(matches!(
+                    one(&orders),
+                    Order::Bonds { amount, .. } if amount > 0.0
                 )),
                 Action::WealthTax(_) => assert!(matches!(
                     one(&orders),
