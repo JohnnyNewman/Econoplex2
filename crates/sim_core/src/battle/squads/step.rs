@@ -197,13 +197,19 @@ impl SquadBattle {
     }
 
     /// The captains' work this step (`captains.rs`): each squad's morale per
-    /// second from the aura of the nearest-reaching captain of its side,
-    /// and the morale it loses to captains who fell this step.
+    /// second from the aura of the nearest-reaching captain of its side
+    /// (its `wall_aura` share at a town's wall), and the morale it loses to
+    /// captains who fell this step.
     fn command(&mut self) -> (Vec<f32>, Vec<f32>) {
         let n = self.squads.len();
         let (mut lift, mut shake) = (vec![0.0f32; n], vec![0.0f32; n]);
         let mut captains = std::mem::take(&mut self.captains);
         let cp = &self.params.captains;
+        let share = if self.ring.is_some() {
+            cp.wall_aura
+        } else {
+            1.0
+        };
         for c in &mut captains {
             let (q, k, rank) = (c.0, c.1, c.2);
             let me = &self.squads[q];
@@ -217,7 +223,7 @@ impl SquadBattle {
                 }
                 let d = self.dist(q, j);
                 if up && me.fighting() && s.fighting() && d <= reach {
-                    lift[j] = lift[j].max(aura);
+                    lift[j] = lift[j].max(aura * share);
                 }
                 if c.3 && !up && d <= shock_reach {
                     shake[j] += shock;
