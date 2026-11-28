@@ -191,6 +191,12 @@ pub struct BattleParams {
     /// equal wall battles come out alike.
     pub wall_strike_up: f32,
     pub wall_strike_down: f32,
+    /// Metres past his reach a defender on a town's wall strikes down at
+    /// a man below.
+    pub wall_over: f32,
+    /// Whether a man below a town's wall keeps his shield up against the
+    /// blows down on him.
+    pub wall_shields: bool,
     /// Stances and doctrine: archers who skirmish back away from enemies
     /// this close (metres between the squads' edges), and squads of a
     /// cautious side hold their ground until an enemy is this close.
@@ -252,9 +258,11 @@ impl Default for BattleParams {
             wall_cover: 2.0,
             wall_ground: 2.0,
             breach_width: 6.0,
-            wall_taken: [0.1, 0.25, 1.0],
+            wall_taken: [0.1, 0.15, 1.0],
             wall_strike_up: 0.75,
-            wall_strike_down: 0.65,
+            wall_strike_down: 0.8,
+            wall_over: 0.5,
+            wall_shields: true,
             skirmish_distance: 40.0,
             cautious_wait: 120.0,
             soldiers: soldiers::SoldierParams::default(),

@@ -5,7 +5,7 @@
 //! to plug the breach while the rest fight through it as anywhere.
 
 use super::*;
-use crate::battle::walls::{ASSAULT_OFF, COVER, MAN_OFF, NEAR, OVER_WALL, PLUG, RIDERS_OFF};
+use crate::battle::walls::{ASSAULT_OFF, COVER, HOLD, MAN_OFF, NEAR, PLUG, RIDERS_OFF};
 
 impl SquadBattle {
     /// Each attacking squad picks the piece it assaults (or keeps its own
@@ -68,7 +68,13 @@ impl SquadBattle {
         // Defenders: an enemy inside is fought as anywhere.
         let inside = self.enemies(i).any(|j| {
             let q = self.squads[j].spec.pos;
-            self.squads[j].fighting() && ring.inside(soldiers::V2::new(q.0, q.1))
+            let at = soldiers::V2::new(q.0, q.1);
+            self.squads[j].fighting()
+                && ring.inside(at)
+                && ring
+                    .pieces
+                    .iter()
+                    .all(|p| self.field.walls[p.k].hp > 0.0 || p.dist(at) > HOLD)
         });
         if inside {
             return None;
@@ -98,14 +104,18 @@ impl SquadBattle {
                 }
             }
         }
+        // Man the stretch the nearest enemy batters, or the one nearest him.
+        if let Some(n) = self.squads[f].assault {
+            return to(ring.pieces[n].beside(-(MAN_OFF + r)));
+        }
         let fc = soldiers::V2::new(self.squads[f].spec.pos.0, self.squads[f].spec.pos.1);
         to(ring.man_at(fc, MAN_OFF + r))
     }
 
-    /// Defenders striking down over the wall share out the attackers below
-    /// it, as men along it strike whoever stands before them: each takes
-    /// the attacker across the wall the fewest of its side strike already
-    /// (the nearest of those), and keeps its own while that is as few.
+    /// Squads striking over the wall or through a breach share out the
+    /// enemies there, as men along it strike whoever stands before them:
+    /// each takes the enemy the fewest of its side strike already (the
+    /// nearest of those), and keeps its own while that is as few.
     pub(super) fn spread_over_wall(&mut self) {
         if self.ring.is_none() {
             return;
@@ -114,14 +124,16 @@ impl SquadBattle {
         let mut on = vec![0usize; n];
         for i in 0..n {
             let s = &self.squads[i];
-            if s.spec.side != 1 || !s.fighting() {
+            if !s.fighting() {
                 continue;
             }
             let over: Vec<usize> = s
                 .contacts
                 .iter()
                 .copied()
-                .filter(|&j| self.wall_piece_between(i, j).is_some())
+                .filter(|&j| {
+                    self.wall_piece_between(i, j).is_some() || self.breach_between(i, j).is_some()
+                })
                 .collect();
             if over.len() < 2 || s.contacts.len() != over.len() {
                 if let Some(p) = s.primary {
@@ -234,7 +246,7 @@ impl SquadBattle {
         match self.wall_piece_between(a, b) {
             Some(n) => {
                 let w = self.ring.as_ref().expect("a piece is of a ring").pieces[n];
-                2.0 * w.half_width + ASSAULT_OFF + MAN_OFF + OVER_WALL
+                2.0 * w.half_width + ASSAULT_OFF + MAN_OFF + self.params.wall_over
             }
             None => 1.0,
         }
@@ -252,7 +264,11 @@ impl SquadBattle {
         let near = |j: usize| {
             let q = &self.squads[j];
             let at = soldiers::V2::new(q.spec.pos.0, q.spec.pos.1);
-            let r = q.radius(&self.params) + q.spec.kit.reach + w.half_width + 1.0 + OVER_WALL;
+            let r = q.radius(&self.params)
+                + q.spec.kit.reach
+                + w.half_width
+                + 1.0
+                + self.params.wall_over;
             j == i
                 || (q.fighting()
                     && q.spec.side == side

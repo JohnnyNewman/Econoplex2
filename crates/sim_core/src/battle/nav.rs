@@ -1011,7 +1011,13 @@ impl Route {
         }
         if !self.planned || self.version != nav.version() {
             self.plan(nav, at, goal, side);
-        } else if moved > 0.01 && nav.open(goal, side) {
+        } else if moved > 0.01 && !nav.open(goal, side) {
+            // A new goal on an obstacle (a place by a wall): planned again
+            // to the free spot nearest it, once a second.
+            if look {
+                self.plan(nav, at, goal, side);
+            }
+        } else if moved > 0.01 {
             // The goal moved (an enemy squad walks): the last leg follows
             // it, as long as it can see it from the corner before (checked
             // once a second; the line to a goal straight ahead is checked

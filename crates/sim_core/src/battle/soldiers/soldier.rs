@@ -5,8 +5,6 @@
 use super::*;
 use crate::battle::rules::{self, Roll};
 
-use crate::battle::walls::OVER_WALL;
-
 /// cos 135°: a blow from further round than this comes from behind.
 const REAR: f32 = -std::f32::consts::FRAC_1_SQRT_2;
 
@@ -129,8 +127,9 @@ impl SoldierBattle {
             } else {
                 reach
             };
-            let over = if self.ring.is_some() && side == 1 {
-                OVER_WALL
+            let walled = self.ring.is_some();
+            let over = if walled && side == 1 {
+                p.wall_over
             } else {
                 0.0
             };
@@ -168,12 +167,12 @@ impl SoldierBattle {
                     // In reach, or (for the front rank) near the slot.
                     // A defender on a town's wall strikes down over it a
                     // little further.
+                    let across =
+                        |pj: V2| self.nav.as_deref().is_some_and(|n| n.wall_across(me, pj));
                     let close = d2 <= rj * rj
                         || (front && (pj - slot).len2() <= slack2)
-                        || (over > 0.0
-                            && d2 <= (rj + over) * (rj + over)
-                            && self.nav.as_deref().is_some_and(|n| n.wall_across(me, pj)));
-                    if close && !self.wall_between(me, pj, breach) && self.over_wall(i, me, pj) {
+                        || (over > 0.0 && d2 <= (rj + over) * (rj + over) && across(pj));
+                    if close && !self.wall_between(me, pj, breach) {
                         best = j as u32;
                         best_d2 = d2;
                     }
@@ -204,7 +203,17 @@ impl SoldierBattle {
                 to = slot + off.norm_or(u) * sp.engage_slack.max((me - slot).len());
             }
             plan.vel = ((to - me) * (1.0 / dt)).clamp_len(top);
-            if d <= reach + kt.body {
+            // A defender strikes down over a standing wall a little further.
+            let down = |d: f32| {
+                d <= reach + kt.body + p.wall_over
+                    && side == 1
+                    && self.ring.is_some()
+                    && self
+                        .nav
+                        .as_deref()
+                        .is_some_and(|n| n.wall_across(me, self.soldier[t].pos))
+            };
+            if d <= reach + kt.body || down(d) {
                 // Arriving at a run is a charge, for any steady soldier.
                 let running = man.vel.len() >= p.paces(false).1 - 0.1;
                 let steady = matches!(state, SoldierState::Formed | SoldierState::Engaged);
@@ -431,16 +440,6 @@ impl SoldierBattle {
             && self.soldier[t].facing.dot(toward) > 0.0
     }
 
-    /// Whether `i` at `me` may strike a man at `pj` for a town's wall:
-    /// nobody strikes through a stretch of it from outside; a defender
-    /// strikes down over it.
-    #[inline]
-    fn over_wall(&self, i: usize, me: V2, pj: V2) -> bool {
-        self.soldier[i].side == 1
-            || self.ring.is_none()
-            || !self.nav.as_deref().is_some_and(|n| n.wall_across(me, pj))
-    }
-
     /// One blow from `i` on `t`, a `charge` (with its own dice and `extra`
     /// hit points of impact) or not, rolled on `d`: an attack roll against
     /// their armour class, then the dice.
@@ -477,7 +476,7 @@ impl SoldierBattle {
         // higher ground (`wall_ground`). A frightened soldier, or one held in
         // a crush, strikes with disadvantage.
         let flank = b.angle > 0 || self.soldier[t].state == SoldierState::Routing;
-        let open = flank || on_wall;
+        let open = flank || (on_wall && !p.wall_shields);
         let roll = Roll::of(
             flank || self.restrained[t],
             self.frightened(i) || self.restrained[i],
