@@ -42,6 +42,10 @@ pub enum EventKind {
     /// The player's people came to know a recipe-skill for the first time
     /// (by inventing it, or from an immigrant or a captive).
     Discovered,
+    /// A town's raid sat down before a walled town, and a town gave up to
+    /// a siege (`siege.rs`).
+    Siege,
+    Surrendered,
 }
 
 impl EventKind {
@@ -59,6 +63,8 @@ impl EventKind {
             EventKind::Order => "order",
             EventKind::Invented => "invention",
             EventKind::Discovered => "discovered",
+            EventKind::Siege => "siege",
+            EventKind::Surrendered => "surrendered",
         }
     }
 }
@@ -101,6 +107,10 @@ struct Snapshot {
     quiet_months: u32,
     arrived: u32,
     arrived_at_sample: u32,
+    #[serde(default)]
+    sieges: u32,
+    #[serde(default)]
+    surrenders: u32,
 }
 
 #[derive(Resource, Debug, Clone, Default, Serialize, Deserialize)]
@@ -330,6 +340,8 @@ pub fn record(
                 starving_at_sample: t.starving,
                 arrived: t.moves.arrived,
                 arrived_at_sample: t.moves.arrived,
+                sieges: t.war.sieges,
+                surrenders: t.war.surrenders,
                 ..Default::default()
             })
             .collect();
@@ -352,6 +364,31 @@ pub fn record(
         if town.war.raids_lost < s.raids_lost {
             s.raids_lost = 0;
         }
+        s.sieges = s.sieges.min(town.war.sieges);
+        s.surrenders = s.surrenders.min(town.war.surrenders);
+        if town.war.sieges > s.sieges {
+            let target = town
+                .raid
+                .as_ref()
+                .and_then(|r| towns.0.get(r.target as usize))
+                .map_or("a walled town", |d| d.name.as_str());
+            push(
+                &mut h.events,
+                t,
+                EventKind::Siege,
+                format!("{} laid siege to {target}", town.name),
+            );
+        }
+        if town.war.surrenders > s.surrenders {
+            push(
+                &mut h.events,
+                t,
+                EventKind::Surrendered,
+                format!("{} gave up to a siege", town.name),
+            );
+        }
+        s.sieges = town.war.sieges;
+        s.surrenders = town.war.surrenders;
         if town.starving < s.starving {
             s.starving = 0;
             s.starving_at_sample = 0;

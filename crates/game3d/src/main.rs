@@ -17,7 +17,9 @@
 //! `econoplex-sim --battle`) on `battle.model` and plays it beside the focus
 //! town.
 //!
-//! `--order` gives an order before the first day, as typed in the CLI. With
+//! `--order` gives an order before the first day, as typed in the CLI;
+//! `--order DAY:TEXT` gives it on that day of the `--days` run ahead (as the
+//! CLI's `--order`). With
 //! `--shot FILE --shot-battle S` the screenshot waits for a live battle to have
 //! been fought S battle seconds, and looks at its field (with `--battle`, for
 //! the staged battle's playback to reach S seconds, where its lines meet).
@@ -332,13 +334,25 @@ fn main() {
     // The simulation of this world, run ahead by `--days`, then on its own thread.
     args.battle_params = params.battle.clone();
     let mut sim = sim_core::Simulation::new(db, params, &scenario);
-    for text in &orders {
-        if let Err(e) = sim.order(text) {
-            eprintln!("--order {text}: {e}");
+    // `DAY:TEXT` orders wait for their day of the run ahead.
+    let timed: Vec<(u64, &str)> = orders
+        .iter()
+        .map(|o| match o.split_once(':') {
+            Some((d, text)) if d.trim().parse::<u64>().is_ok() => {
+                (d.trim().parse().unwrap(), text.trim())
+            }
+            _ => (0, o.as_str()),
+        })
+        .collect();
+    for day in 0..=days {
+        for (_, text) in timed.iter().filter(|o| o.0 == day) {
+            if let Err(e) = sim.order(text) {
+                eprintln!("--order {text}: {e}");
+            }
         }
-    }
-    for _ in 0..days {
-        sim.step();
+        if day < days {
+            sim.step();
+        }
     }
     if let Some(Ok((_, specs))) = args.battle.as_deref().map(sim_core::battle::parse_lineup) {
         args.battle_people =

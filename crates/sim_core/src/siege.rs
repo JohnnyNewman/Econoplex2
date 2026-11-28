@@ -24,8 +24,9 @@
 //! - **Siege works** (`works`), from the home town's building materials, one
 //!   at a time, each taking `days` of the camp's work once its materials are
 //!   there: a camp (the camp pay falls by `camp_saves`), a ram (batters the
-//!   wall, `ram_batter` of a piece's hit points a day, the weakest standing
-//!   piece first, so a breach opens; the town mends it as any damage) and
+//!   wall, `ram_batter` hit points a day off the weakest standing piece, so a
+//!   breach opens: a palisade gate in days, a stone wall in months; the town
+//!   mends it as any damage) and
 //!   ladders (a storm meets `ladders_cut` less of the wall's cover and higher
 //!   ground).
 //! - **Sally and relief.** The garrison sallies when its soldiers at home are
@@ -34,9 +35,10 @@
 //!   ruler) with `relief_ratio` of the besiegers at home marches to relieve it,
 //!   arriving after the road's days. Either fights the besiegers on the open
 //!   field outside the wall; if the besiegers lose, the siege is lifted.
-//! - **Storm.** The besiegers storm once the ram has opened a breach, or once
-//!   the siege has lasted `max_days` (and go home instead if the town is
-//!   stronger than they are).
+//! - **Storm.** An AI siege storms once the ram has opened a breach (or the
+//!   wall is down below `min_wall` of its ring), unless the town's food runs
+//!   out within `starve_soon` days; or once the siege has lasted `max_days`
+//!   (and goes home instead if the town is stronger than it is).
 //!
 //! All rates are per day, scaled by the calendar.
 
@@ -118,7 +120,7 @@ pub struct SiegeParams {
     pub camp_pay: f32,
     /// The share of the camp pay a built camp saves.
     pub camp_saves: f32,
-    /// A ram batters this share of a piece's full hit points a day.
+    /// Hit points a ram batters off a piece a day.
     pub ram_batter: f32,
     /// Ladders take this share off the wall's cover and higher ground.
     pub ladders_cut: f32,
@@ -132,6 +134,8 @@ pub struct SiegeParams {
     /// Besiegers storm (or, weaker than the town, go home) after this many
     /// days.
     pub max_days: f32,
+    /// A wall is worth besieging with this share of its ring standing.
+    pub min_wall: f32,
     /// Days of food the supply train keeps in the camp's packs.
     pub supply_days: f32,
     /// An AI raid goes home from a walled town it cannot starve when its
@@ -141,6 +145,9 @@ pub struct SiegeParams {
     /// days and that its own stores could feed the camp for; otherwise it
     /// storms.
     pub starve_within: f32,
+    /// An AI siege storms a breach unless the town's food runs out within
+    /// this many days: then it waits for the surrender.
+    pub starve_soon: f32,
 }
 
 impl Default for SiegeParams {
@@ -160,15 +167,17 @@ impl Default for SiegeParams {
             trust_hunger: 0.02,
             camp_pay: 0.5,
             camp_saves: 0.5,
-            ram_batter: 0.1,
+            ram_batter: 25.0,
             ladders_cut: 0.5,
             sally_ratio: 1.2,
             sally_hunger: 0.15,
             relief_ratio: 1.0,
-            max_days: 60.0,
+            max_days: 150.0,
+            min_wall: 0.75,
             supply_days: 15.0,
             leave_below: 0.8,
-            starve_within: 50.0,
+            starve_within: 120.0,
+            starve_soon: 20.0,
         }
     }
 }
@@ -309,10 +318,11 @@ pub fn starving_share(town: &Town, store: &AgentStore) -> f32 {
     starving as f32 / n as f32
 }
 
-/// Whether a raid that reaches town `d` meets a wall worth besieging: some
-/// piece of it standing.
-pub fn walled(town: &Town) -> bool {
-    town.walls.standing().0 > 0
+/// Whether a raid that reaches town `town` meets a wall worth besieging:
+/// `min_wall` of its ring standing.
+pub fn walled(town: &Town, sp: &SiegeParams) -> bool {
+    let (up, all) = town.walls.standing();
+    all > 0 && up as f32 >= sp.min_wall * all as f32
 }
 
 /// What the governance panels show of a town's sieges: the one it lays,

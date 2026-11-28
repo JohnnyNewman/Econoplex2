@@ -401,7 +401,6 @@ pub fn military(
             raid.back = true;
             raid.siege = None;
             let d = raid.target as usize;
-            towns.0[t].war.surrenders += 1;
             towns.0[d].war.surrenders += 1;
             // Conquered as if stormed, with nobody fallen.
             aftermath(

@@ -486,9 +486,9 @@ pub struct WarCounters {
     /// Mercenary companies hired (`war_finance.rs`).
     #[serde(default)]
     pub mercs_hired: u32,
-    /// Sieges (`siege.rs`): laid by this town, suffered, ended by the
-    /// town's surrender (counted for both), sallies by its garrison, sieges
-    /// of its allies it relieved, and siege works it built.
+    /// Sieges (`siege.rs`): laid by this town, suffered, given up to (the
+    /// town's surrenders), sallies by its garrison, sieges of its allies it
+    /// relieved, and siege works it built.
     #[serde(default)]
     pub sieges: u32,
     #[serde(default)]

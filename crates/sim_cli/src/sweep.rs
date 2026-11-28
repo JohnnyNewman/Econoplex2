@@ -274,8 +274,7 @@ impl Summary {
                 s.migrants += t.moves.arrived as f64;
                 s.hires += t.war.mercs_hired as f64;
                 s.sieges += t.war.sieges as f64;
-                // Counted for both towns: the besieger's tally.
-                s.surrenders += t.war.surrenders as f64 / 2.0;
+                s.surrenders += t.war.surrenders as f64;
             }
         }
         s.starving = starve / people.max(1.0);

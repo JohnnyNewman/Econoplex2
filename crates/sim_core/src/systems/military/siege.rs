@@ -28,7 +28,7 @@ fn ally(towns: &Towns, a: usize, d: usize) -> bool {
 
 /// A raid from town `t` reaches town `d`: storm it, sit down before it, or
 /// go home (always from a town another raid besieges), as the town's
-/// stance says (`auto`: storm a town with no wall;
+/// stance says (`auto`: storm a town with no wall or a breach in it;
 /// besiege one whose food runs out within `starve_within` days while the
 /// raiders' home could feed the camp as long; go home from one stronger
 /// than the raiders; otherwise storm).
@@ -47,13 +47,15 @@ pub(super) fn arrive(
     if crate::siege::besieger(towns, d).is_some_and(|(b, _)| b != t) {
         return Go::Home;
     }
-    if !crate::siege::walled(&towns.0[d]) {
+    if !crate::siege::walled(&towns.0[d], &params.siege) {
         return Go::Storm;
     }
     match towns.0[t].policy.siege {
         Stance::Storm => Go::Storm,
         Stance::Leave => Go::Home,
         Stance::Starve => Go::Wait,
+        // A breach still open from an earlier fight: in through it.
+        Stance::Auto if breached(&towns.0[d]) => Go::Storm,
         Stance::Auto => {
             let sp = &params.siege;
             let hunger = params.needs.hunger_per_day;
@@ -135,7 +137,7 @@ pub(super) fn step(
 
     // The ram batters the weakest standing piece.
     if s.ram {
-        batter(&mut towns.0[d], db, cal.flow(sp.ram_batter));
+        batter(&mut towns.0[d], cal.flow(sp.ram_batter));
     }
     if let Some((_, left)) = s.relief.as_mut() {
         *left -= cal.days();
@@ -233,13 +235,15 @@ pub(super) fn step(
                 Stance::Storm => Go::Storm,
                 Stance::Leave => Go::Home,
                 Stance::Starve => Go::Wait,
+                // The AI decides once a day.
+                Stance::Auto if !clock.day_start() => Go::Wait,
                 Stance::Auto => {
-                    let breach = towns.0[d]
-                        .walls
-                        .pieces
-                        .iter()
-                        .any(|p| p.built.is_some() && p.hp <= 0.0);
-                    if breach || !crate::siege::walled(&towns.0[d]) {
+                    let breach = breached(&towns.0[d]);
+                    let hunger = params.needs.hunger_per_day;
+                    let soon = || {
+                        crate::siege::food_days(&towns.0[d], store, db, hunger) <= sp.starve_soon
+                    };
+                    if (breach || !crate::siege::walled(&towns.0[d], &params.siege)) && !soon() {
                         Go::Storm
                     } else if s.days >= sp.max_days {
                         let loyalty = params.trust.loyalty;
@@ -264,14 +268,16 @@ pub(super) fn step(
     go
 }
 
-/// `amount` of each piece's full hit points off town `town`'s weakest
-/// standing piece of wall.
-fn batter(town: &mut crate::world::Town, db: &Db, amount: f32) {
-    let full = |p: &crate::walls::WallPiece| {
-        p.built
-            .and_then(|b| db.wall[b as usize])
-            .map_or(0.0, |w| w.hp)
-    };
+/// Whether some built piece of town `town`'s wall is battered down.
+fn breached(town: &crate::world::Town) -> bool {
+    town.walls
+        .pieces
+        .iter()
+        .any(|p| p.built.is_some() && p.hp <= 0.0)
+}
+
+/// `amount` hit points off town `town`'s weakest standing piece of wall.
+fn batter(town: &mut crate::world::Town, amount: f32) {
     let weakest = town
         .walls
         .pieces
@@ -282,7 +288,7 @@ fn batter(town: &mut crate::world::Town, db: &Db, amount: f32) {
         .map(|(k, _)| k);
     if let Some(k) = weakest {
         let p = &mut town.walls.pieces[k];
-        p.hp = (p.hp - amount * full(p)).max(0.0);
+        p.hp = (p.hp - amount).max(0.0);
     }
 }
 
