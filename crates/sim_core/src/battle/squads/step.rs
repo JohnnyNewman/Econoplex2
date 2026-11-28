@@ -86,8 +86,9 @@ impl SquadBattle {
         self.spread_over_wall();
 
         // 3. Arrows from squads not locked in melee.
-        for i in 0..n {
-            self.shoot(i);
+        let mut shot = vec![false; n];
+        for (i, shot) in shot.iter_mut().enumerate() {
+            *shot = self.shoot(i);
         }
         self.land_wounds();
 
@@ -100,6 +101,11 @@ impl SquadBattle {
                 continue;
             };
             if !contacts[i].contains(&p) {
+                continue;
+            }
+            // Archers who shot over a town's wall this step do not also
+            // strike over it.
+            if shot[i] {
                 continue;
             }
             // A squad that lets enemies go strikes nobody who runs; one

@@ -139,11 +139,11 @@ impl SoldierBattle {
                     to.y = to.y.clamp(mid - half, mid + half);
                 }
             }
-            // Defenders keep their gates shut behind them: none walks out
-            // through one, but a man who runs.
-            if ring.is_some() && me.side == 1 && state != SoldierState::Routing {
-                if let Some(nav) = nav.as_deref() {
-                    if nav.any_near(to) && nav.wall_across(from, to) {
+            // Defenders keep to their side of the town's wall: one whose
+            // step would cross it stands, rather than slide along it.
+            if me.side == 1 && state != SoldierState::Routing {
+                if let (Some(r), Some(nav)) = (ring.as_ref(), nav.as_deref()) {
+                    if r.by_wall(to, 2.0) && nav.wall_across(from, to) {
                         to = from;
                     }
                 }

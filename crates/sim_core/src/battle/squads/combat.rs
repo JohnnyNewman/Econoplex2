@@ -188,7 +188,10 @@ impl SquadBattle {
             0.0
         };
         let roll = Roll::of(flank, self.frightened(i));
-        let ac = st.spec.kit.armour_class(!flank && !on_wall);
+        let ac = st
+            .spec
+            .kit
+            .armour_class(!flank && (!on_wall || self.params.wall_shields));
         let chance = rules::hit_chance(self.bonus(i) + ground, ac, roll);
         let crit = rules::crit_chance(roll).min(chance) / chance.max(1e-6);
         (
@@ -258,11 +261,18 @@ impl SquadBattle {
 
     /// Arrows: archers not locked in melee shoot the nearest enemy in range
     /// (or their ordered target), never into a melee where friends fight.
-    pub(super) fn shoot(&mut self, i: usize) {
+    /// Blows over a town's wall are no melee: archers on it or below it
+    /// shoot on, and at those who trade blows over it. Whether it shot.
+    pub(super) fn shoot(&mut self, i: usize) -> bool {
         let p = self.params.clone();
         let s = &self.squads[i];
-        if !s.fighting() || !s.has_bow() || !s.contacts.is_empty() || s.stance.fire == Fire::Hold {
-            return;
+        let locked = |a: usize, b: usize| self.wall_piece_between(a, b).is_none();
+        if !s.fighting()
+            || !s.has_bow()
+            || s.contacts.iter().any(|&c| locked(i, c))
+            || s.stance.fire == Fire::Hold
+        {
+            return false;
         }
         let range = s.range(&p);
         let side = s.spec.side;
@@ -270,7 +280,10 @@ impl SquadBattle {
             let q = &self.squads[j];
             q.on_field()
                 && self.dist(i, j) <= range
-                && !q.contacts.iter().any(|&c| self.squads[c].spec.side == side)
+                && !q
+                    .contacts
+                    .iter()
+                    .any(|&c| self.squads[c].spec.side == side && locked(j, c))
         };
         let target = match order_now(&s.orders) {
             Order::Shoot(j) | Order::Attack(j) if j < self.squads.len() && ok(j) => Some(j),
@@ -280,7 +293,7 @@ impl SquadBattle {
                 .min_by(|&a, &b| self.dist(i, a).total_cmp(&self.dist(i, b)).then(a.cmp(&b))),
         };
         let Some(t) = target else {
-            return;
+            return false;
         };
         let shots = s.alive() as f32 * p.shot_rate(s.spec.kit.shot_rate) * p.dt;
         let n = self.count(shots).min(self.squads[i].arrows);
@@ -331,5 +344,6 @@ impl SquadBattle {
         if self.squads[i].arrows == 0 {
             self.event(EventKind::OutOfArrows(i));
         }
+        n > 0 || self.squads[i].arrows > 0
     }
 }

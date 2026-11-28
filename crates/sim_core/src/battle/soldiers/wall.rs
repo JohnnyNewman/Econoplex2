@@ -3,7 +3,7 @@
 
 use super::squad::Goal;
 use super::*;
-use crate::battle::walls::{Ring, ASSAULT_OFF, MAN_OFF, NEAR, PLUG, RIDERS_OFF};
+use crate::battle::walls::{Ring, ASSAULT_OFF, HOLD, MAN_OFF, NEAR, PLUG, RIDERS_OFF};
 
 impl SoldierBattle {
     /// Where squad `c` goes because of the town's wall, on its own
@@ -92,10 +92,17 @@ impl SoldierBattle {
             self.squads[c].assault = Some(n);
             return Some(goal(p.beside(ASSAULT_OFF), p.mid));
         }
-        // Defenders: an enemy inside is fought as anywhere.
-        let inside = self
-            .enemies(c)
-            .any(|j| self.squads[j].fighting() && ring.inside(self.squads[j].centre));
+        // Defenders: an enemy inside is fought as anywhere, once he is
+        // past the breach (`HOLD`): till then those who plug it hold it.
+        let inside = self.enemies(c).any(|j| {
+            let at = self.squads[j].centre;
+            self.squads[j].fighting()
+                && ring.inside(at)
+                && ring
+                    .pieces
+                    .iter()
+                    .all(|p| self.field.walls[p.k].hp > 0.0 || p.dist(at) > HOLD)
+        });
         if inside {
             return None;
         }
@@ -131,9 +138,9 @@ impl SoldierBattle {
         if !closed {
             if let Some(n) = ring.nearest(&self.field, s.anchor, true) {
                 let p = ring.pieces[n];
-                if self.plugs(c, p.mid) {
+                if let Some(along) = self.plug_place(c, p.mid) {
                     return Some(Goal {
-                        to: Some(p.beside(-MAN_OFF)),
+                        to: Some(p.beside(-MAN_OFF) + (p.b - p.a) * along),
                         face: Some(p.mid + p.out * 10.0),
                         target: None,
                         pace: walk,
@@ -142,10 +149,13 @@ impl SoldierBattle {
                 }
             }
         }
-        // Man the wall where the nearest enemy is.
+        // Man the stretch the nearest enemy batters, or the wall nearest him.
         let fc = self.squads[f].centre;
+        let man = self.squads[f]
+            .assault
+            .map_or_else(|| ring.man(fc), |n| ring.pieces[n].beside(-MAN_OFF));
         Some(Goal {
-            to: Some(ring.man(fc)),
+            to: Some(man),
             face: Some(fc),
             target: None,
             pace: walk,
@@ -164,19 +174,25 @@ impl SoldierBattle {
             })
     }
 
-    /// Whether defending squad `c` is among the `PLUG` fighting ones of its
-    /// side nearest to a breach at `at`.
-    fn plugs(&self, c: usize, at: V2) -> bool {
+    /// Where along a breach at `at` defending squad `c` stands to plug it,
+    /// as a share of the piece's length from its middle, if it is among
+    /// the `PLUG` fighting ones of its side nearest it: side by side, the
+    /// nearest on the left.
+    fn plug_place(&self, c: usize, at: V2) -> Option<f32> {
         let side = self.squads[c].spec.side;
         let mine = (self.squads[c].centre - at).len2();
-        let nearer = (0..self.squads.len())
-            .filter(|&j| j != c && self.squads[j].spec.side == side && self.squads[j].fighting())
+        let ours = (0..self.squads.len())
+            .filter(|&j| self.squads[j].spec.side == side && self.squads[j].fighting());
+        let nearer = ours
+            .clone()
+            .filter(|&j| j != c)
             .filter(|&j| {
                 let d = (self.squads[j].centre - at).len2();
                 d < mine || (d == mine && j < c)
             })
             .count();
-        nearer < PLUG
+        let m = ours.count().min(PLUG);
+        (nearer < PLUG).then_some((nearer as f32 - 0.5 * (m as f32 - 1.0)) * 0.5)
     }
 
     /// The attackers at the wall batter it: each soldier in line within his
