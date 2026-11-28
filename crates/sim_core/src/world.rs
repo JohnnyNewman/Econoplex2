@@ -406,6 +406,9 @@ pub struct Town {
     /// Payments into and out of the treasury, by kind (see `ledger.rs`).
     #[serde(default)]
     pub ledger: crate::ledger::Ledger,
+    /// Mercenaries, war bonds and citizens' trust (`war_finance.rs`).
+    #[serde(default)]
+    pub finance: crate::war_finance::Finance,
 }
 
 /// A squad on the march: out to `target`, battle on arrival, then home.
@@ -477,6 +480,9 @@ pub struct WarCounters {
     /// (`battle::captains`).
     #[serde(default)]
     pub rulers_lost: u32,
+    /// Mercenary companies hired (`war_finance.rs`).
+    #[serde(default)]
+    pub mercs_hired: u32,
     pub tribute_paid: f32,
     pub tribute_received: f32,
     /// Wall pieces this town put up (new and mended), and what the market
@@ -672,9 +678,31 @@ pub fn total_coin(store: &AgentStore, towns: &Towns) -> crate::coin::Coin {
                 + t.firms.iter().map(|f| f.cash).sum::<crate::coin::Coin>()
                 + t.foreign.iter().copied().sum::<crate::coin::Coin>()
                 + t.metal
+                + t.finance.purse
         })
         .sum();
     agents + towns
+}
+
+/// Town `t`'s own coin in circulation: what its residents and firms hold,
+/// and what other towns hold of it.
+pub fn money_supply(store: &AgentStore, towns: &Towns, t: usize) -> f32 {
+    let town = &towns.0[t];
+    let home: crate::coin::Coin = town
+        .residents
+        .iter()
+        .map(|&i| store.wealth[i as usize])
+        .sum::<crate::coin::Coin>()
+        + town.firms.iter().map(|f| f.cash).sum::<crate::coin::Coin>();
+    let abroad: crate::coin::Coin = towns
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(o, _)| o != t)
+        .map(|(_, o)| o.holds(t))
+        .sum::<crate::coin::Coin>()
+        + town.finance.purse;
+    (home + abroad).coins()
 }
 
 /// Choices made in the decide step, consumed by assign.
@@ -923,6 +951,7 @@ pub fn setup(world: &mut World, mut db: Db, params: ModelParams, scenario: &Scen
             intake: vec![0.0; db.domain_dirs.len()],
             rent: 0.0,
             culture: spec.culture.clone().unwrap_or_default(),
+            finance: Default::default(),
         });
 
         // Starting trades follow what the town can actually run, with food work weighted

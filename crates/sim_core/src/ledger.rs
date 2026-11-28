@@ -63,9 +63,15 @@ pub enum Flow {
     // Issued: the treasury's own coin given to newcomers for the coin they
     // bring from their old town (which it keeps as a foreign balance).
     Exchanged,
+    // War bonds (`war_finance.rs`): coin residents lend the treasury
+    // (spent: handed back by choice), and its instalments to them with
+    // interest (issued). Mercenaries' pay is a trade purchase (from
+    // foreigners), and what they spend on the town's goods a trade sale.
+    WarBonds,
+    BondRepayments,
 }
 
-pub const FLOWS: usize = 30;
+pub const FLOWS: usize = 32;
 
 /// How the HUD groups flows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,6 +119,8 @@ impl Flow {
         Flow::DebtRepaid,
         Flow::DebtReceived,
         Flow::Exchanged,
+        Flow::WarBonds,
+        Flow::BondRepayments,
     ];
 
     pub fn name(self) -> &'static str {
@@ -147,6 +155,8 @@ impl Flow {
             Flow::DebtRepaid => "debt repaid",
             Flow::DebtReceived => "debt received",
             Flow::Exchanged => "coin exchanged",
+            Flow::WarBonds => "war bonds sold",
+            Flow::BondRepayments => "war bonds repaid",
         }
     }
 
@@ -154,11 +164,11 @@ impl Flow {
         use Flow::*;
         match self {
             Wages | Subsidies | SchoolFees | SoldierPay | PublicSpending | SettlementGrants
-            | MarketPurchases | FirmGrants | LoansOut | Exchanged => Group::Issued,
+            | MarketPurchases | FirmGrants | LoansOut | Exchanged | BondRepayments => Group::Issued,
             WealthTax | Estates | IncomeTax | Rent | ProfitTax | LoanRepayments | LoanInterest => {
                 Group::Taxed
             }
-            FoodSales | ToolSales | InputSales | HouseholdGoods => Group::Spent,
+            FoodSales | ToolSales | InputSales | HouseholdGoods | WarBonds => Group::Spent,
             TradeSales | TributeReceived | LootTaken | DebtReceived => Group::ExternalIn,
             TradePurchases | TributePaid | LootLost | DebtRepaid => Group::ExternalOut,
             Minted => Group::Minted,

@@ -256,6 +256,12 @@ pub fn describe(order: &Order, db: &Db, towns: &Towns) -> String {
                 .get(*domain as usize)
                 .map_or("?", |d| d.as_str())
         ),
+        Order::Hire { company, .. } => match company {
+            Some(c) => format!("hired mercenary company {c}"),
+            None => "hired a mercenary company".into(),
+        },
+        Order::Dismiss { .. } => "let a mercenary company go".into(),
+        Order::Bonds { amount, .. } => format!("issued {amount:.0} in war bonds"),
         Order::Secrets { domain, on, .. } => format!(
             "{} the {} guild's secrets",
             if *on { "kept" } else { "opened" },

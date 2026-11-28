@@ -15,6 +15,7 @@
 //! treasury per resident high -> lower taxes, spend more         -> spending TOWN 2.5
 //! idle adults           high -> order public works             -> procure TOWN plank 60
 //! raids on the town          -> build a wall                    -> walls TOWN on
+//! army next door      larger -> hire mercenaries, borrow      -> hire TOWN, bonds TOWN 300
 //! ```
 //!
 //! Observations are moving averages, and a lever moves one step per decision, so
@@ -561,6 +562,10 @@ pub fn govern(
                 "cut spending back to the default: treasury low".into(),
             ));
         }
+
+        // --- war: mercenaries while a larger army is next door, and war
+        // bonds to pay them while money is short (war_finance.rs)
+        orders.extend(crate::war_finance::advise(&towns, t, &params, short));
 
         // --- idle hands: public works, if there is money for wages
         if st.idle > gp.idle_high && st.treasury > low && p.procurement.is_empty() {

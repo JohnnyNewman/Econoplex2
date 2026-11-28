@@ -62,6 +62,11 @@ pub(super) fn plan_raid(
             .filter(|s| !away.contains(s))
             .collect();
         let militia = muster_militia(store, other, &defenders, mp);
+        // Mercenaries fight on both sides (war_finance.rs).
+        let hired = [
+            crate::war_finance::fighting(town, true),
+            crate::war_finance::fighting(other, false),
+        ];
         let (mut wins, mut dead, mut standing) = (0.0f32, 0.0f32, 0.0f32);
         // A forecast is a guess: it fights on the cheap squad model, on an
         // open field, but for the town's wall if it has one.
@@ -89,6 +94,7 @@ pub(super) fn plan_raid(
                 &town.squad,
                 &defenders,
                 &militia,
+                [&hired[0], &hired[1]],
                 [town.policy.doctrine, other.policy.doctrine],
                 seed,
             ) {
@@ -103,8 +109,9 @@ pub(super) fn plan_raid(
                     if r.winner == Some(0) {
                         wins += 1.0;
                     }
-                    for (g, (side, _)) in groups.iter().enumerate() {
-                        if *side == 0 {
+                    // The town's own people: its companies' dead are not its.
+                    for (g, (side, people)) in groups.iter().enumerate() {
+                        if *side == 0 && !people.is_empty() {
                             dead += r.squads[g].dead as f32;
                             standing += r.squads[g].standing as f32;
                         }

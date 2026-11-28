@@ -659,4 +659,58 @@
             need_weight: 1.0,
         ),
     ),
+    // Paying for the war (war_finance.rs, war-ideas.md idea 8).
+    war_finance: (
+        // Mercenary companies for hire, one town at a time.
+        companies: [
+            (id: "grey", name: "Grey Company", men: 20, kit: ["pike", "padded_coat"], skill: 0.6),
+            (id: "lances", name: "Free Lances", men: 12, kit: ["lance", "mail", "horse"], skill: 0.7),
+            (id: "bolts", name: "Red Bolts", men: 16, kit: ["crossbow", "padded_coat"], skill: 0.6),
+            (id: "axes", name: "Iron Axes", men: 16, kit: ["war_axe", "rimmed_shield", "mail"], skill: 0.7),
+        ],
+        // A man's pay per day in the common unit, times 1 + demand x the
+        // share of the pool hired, over the hiring town's coin value.
+        pay: 1.5,
+        demand: 1.0,
+        bounty_days: 10.0,     // days of pay up front
+        accept_coin: 0.5,      // no coin worth less is taken as pay
+        desert_days: 15.0,     // they leave once owed this many days of pay
+        min_men: 5,            // a smaller company breaks up
+        morale: 0.7,
+        unpaid_morale: 0.6,    // morale factor while owed pay
+        drill: 0.8,
+        spend: 0.02,           // daily share of their purse spent on the town's goods
+        // War bonds: residents lend bond_uptake x trust x (1 + bond_rate_pull x
+        // rate) of their savings above savings_floor (at most bond_max_share).
+        bond_uptake: 0.2,
+        bond_rate_pull: 2.0,
+        bond_max_share: 0.5,
+        savings_floor: 20.0,
+        // Trust (0..1, 1 at the start) lost with a war lost, and with a bond
+        // instalment unpaid; the daily share of the gap that comes back.
+        trust_defence: 0.1,
+        trust_conquest: 0.25,
+        trust_ruler: 0.2,
+        trust_default: 0.15,
+        trust_recovery: 0.002,
+        coin_shock: 0.2,       // coin value lost at once per trust lost
+        trust_weight: 1.0,     // the exchange rate aims at trust^weight of where it would
+        trust_mood: 0.002,     // happiness lost per day at no trust
+        bond_per_head: 5.0,    // the bond issue the governance panel offers, per resident
+        // AI governors: hire while the largest army next door is more than
+        // hire_ratio x their soldiers and mercenaries; let one go once the
+        // rest are dismiss_ratio x it; borrow bond_days of the companies' pay
+        // while money is short.
+        ai: (
+            enabled: true,
+            hire_ratio: 1.5,
+            dismiss_ratio: 1.2,
+            max_companies: 2,
+            min_coin: 0.7,
+            min_trust: 0.4,
+            bond_days: 120.0,
+            bond_rate: 0.08,
+            bond_term: 720.0,
+        ),
+    ),
 )

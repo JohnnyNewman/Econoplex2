@@ -83,6 +83,21 @@ pub struct TownStats {
     pub external_in: f32,
     pub external_out: f32,
     pub minted: f32,
+    /// The town's own coin in circulation as the year closes: what its
+    /// residents and firms hold, and what other towns hold of it.
+    #[serde(default)]
+    pub money: f32,
+    /// What one of its coins is worth in the common unit.
+    #[serde(default)]
+    pub coin_value: f32,
+    /// Citizens' trust in their rulers, war bonds owed, and mercenary
+    /// companies hired (`war_finance.rs`), as the year closes.
+    #[serde(default)]
+    pub public_trust: f32,
+    #[serde(default)]
+    pub bond_debt: f32,
+    #[serde(default)]
+    pub companies: usize,
     /// Latest technology era of anything the town made this year.
     pub era: u8,
     /// Price volatility this year per price class (essential, commodity, labour):
@@ -500,6 +515,11 @@ pub fn record(
         s.trust = trust_sum / s.adults.max(1) as f32;
         s.trade_ties = same_trade as f32 / ties.max(1) as f32;
         s.treasury = town.treasury.coins();
+        s.money = crate::world::money_supply(&store, &towns, ti);
+        s.coin_value = town.coin_value;
+        s.public_trust = town.finance.trust;
+        s.bond_debt = town.finance.debt();
+        s.companies = town.finance.companies.len();
         s.era = town_era(&db, &town.produced_last_year);
         {
             use crate::ledger::Group;
@@ -543,7 +563,9 @@ pub fn record(
                 .map(|&i| store.wealth[i as usize].coins())
                 .sum::<f32>()
             + town.foreign.iter().map(|c| c.coins()).sum::<f32>()
-            + town.metal.coins();
+            + town.metal.coins()
+            // Its coin its mercenaries hold (war_finance.rs).
+            + town.finance.purse.coins();
         s.money_stock = money;
         // With no money (residents in debt for tools), velocity is undefined: 0.
         let per_money = |x: f32| if money > 1.0 { x / money } else { 0.0 };
