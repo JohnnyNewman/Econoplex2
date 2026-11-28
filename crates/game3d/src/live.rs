@@ -100,6 +100,8 @@ struct Shared {
     battle_commands: Vec<(usize, sim_core::battle::Command)>,
     battle_resolve: bool,
     battle_start: bool,
+    /// What the player said in talks (`sim_core::parley`), in turn.
+    battle_parley: Vec<sim_core::parley::Say>,
     /// Orders the simulation could not parse, with the reason.
     errors: Vec<String>,
     quit: bool,
@@ -182,6 +184,7 @@ impl LiveSim {
             hold_battle: false,
             battle_commands: Vec::new(),
             battle_resolve: false,
+            battle_parley: Vec::new(),
             battle_start: false,
             why_town: None,
             inspect: None,
@@ -256,6 +259,11 @@ impl LiveSim {
 
     pub fn resolve_battle(&self) {
         self.shared.lock().unwrap().battle_resolve = true;
+    }
+
+    /// Talks with the other side in the waiting battle (the Parley panel).
+    pub fn parley(&self, say: sim_core::parley::Say) {
+        self.shared.lock().unwrap().battle_parley.push(say);
     }
 
     /// Orders the simulation rejected since the last call.
@@ -380,16 +388,22 @@ fn run(sim: &mut Simulation, shared: &Mutex<Shared>, mut seen: sim_core::view::S
         // time (unless paused) and takes the player's orders.
         {
             use sim_core::systems::military as war;
-            let (battle_commands, resolve, start) = {
+            let (battle_commands, resolve, start, parley) = {
                 let mut s = shared.lock().unwrap();
                 (
                     std::mem::take(&mut s.battle_commands),
                     std::mem::take(&mut s.battle_resolve),
                     std::mem::take(&mut s.battle_start),
+                    std::mem::take(&mut s.battle_parley),
                 )
             };
             if start {
                 war::start_live_battle(&mut sim.world);
+            }
+            for say in parley {
+                if let Err(e) = war::parley_live_battle(&mut sim.world, say) {
+                    eprintln!("parley: {e}");
+                }
             }
             for (squad, command) in battle_commands {
                 if let Err(e) = war::command_live_battle(&mut sim.world, squad, command) {

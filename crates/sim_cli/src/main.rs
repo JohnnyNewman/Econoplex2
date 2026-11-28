@@ -66,6 +66,8 @@ struct Args {
     compare: bool,
     /// Fight `--battle` this many battle seconds, then forecast the rest.
     forecast: Option<f32>,
+    /// Talks in `--battle` (`T:TERMS` offered by the attackers, or `auto`).
+    parley: Option<String>,
 }
 
 fn parse_args() -> Args {
@@ -98,6 +100,7 @@ fn parse_args() -> Args {
         battle_model: None,
         compare: false,
         forecast: None,
+        parley: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -141,6 +144,7 @@ fn parse_args() -> Args {
                         .unwrap_or_else(|_| die("--forecast expects battle seconds")),
                 )
             }
+            "--parley" => a.parley = Some(val()),
             "--preset" => {
                 let path = PathBuf::from(val());
                 let sets = sim_core::read_preset(&path).unwrap_or_else(|e| die(&e.to_string()));
@@ -214,6 +218,10 @@ fn parse_args() -> Args {
                      --compare      with --battle: fight on both models over the same seeds and print both\n\
                      --forecast T   with --battle: fight it T battle seconds, print the attackers' win-chance\n\
                                     forecast for the rest (20 runs per order on the squad model), then fight it out\n\
+                     --parley T:TERMS  with --battle: fight it T battle seconds, the attackers offer TERMS\n\
+                                    (ceasefire | swap | yield | pay N [DAYS] | demand N [DAYS]); print the\n\
+                                    defenders' answer and fight it out if refused. --parley auto: either side\n\
+                                    offers terms when clearly losing (parley.ai in models.ron)\n\
                      --assets DIR   assets folder (default: discovered)\n\
                      --csv FILE     write per-town yearly metrics as CSV (batch mode: one row per run)\n\
                      --set P=V      override a parameter in models.ron, e.g. military.tribute_share=0.3\n\
@@ -248,7 +256,12 @@ fn parse_args() -> Args {
 
 /// Fight a battle from a line-up; with several seeds, print win rates
 /// instead; with `--compare`, on both models; with `--profile`, time it.
-fn run_battle(lineup: &str, params: &sim_core::battle::BattleParams, args: &Args) {
+fn run_battle(
+    lineup: &str,
+    params: &sim_core::battle::BattleParams,
+    talks: (&sim_core::parley::ParleyParams, f32),
+    args: &Args,
+) {
     use sim_core::battle::BattleModel;
     let mut params = params.clone();
     if let Some(m) = args.battle_model {
@@ -264,6 +277,10 @@ fn run_battle(lineup: &str, params: &sim_core::battle::BattleParams, args: &Args
     }
     if let Some(t) = args.forecast {
         forecast_battle(lineup, &params, seed, t);
+        return;
+    }
+    if let Some(spec) = &args.parley {
+        parley_battle(lineup, &params, talks.0, talks.1, seed, spec);
         return;
     }
     if args.profile {
@@ -345,6 +362,91 @@ fn forecast_battle(lineup: &str, params: &sim_core::battle::BattleParams, seed: 
     );
     println!("{}", forecast::words(&forecasts));
     print!("fought out as ordered: {}", b.run());
+}
+
+/// `--parley T:TERMS`: fight the line-up T battle seconds, then the
+/// attackers offer TERMS; the defenders answer on the forecast from there
+/// (docs/design/war-ideas.md, idea 4), both sides' towns sound. Accepted,
+/// the battle ends there; refused, it is fought out. `--parley auto`:
+/// fought out with either side offering terms when clearly losing.
+fn parley_battle(
+    lineup: &str,
+    params: &sim_core::battle::BattleParams,
+    p: &sim_core::parley::ParleyParams,
+    pay: f32,
+    seed: u64,
+    spec: &str,
+) {
+    use sim_core::battle::{parse_lineup, Battle};
+    use sim_core::parley::{self, Economy, Term};
+    let (field, specs) = parse_lineup(lineup).unwrap_or_else(|e| die(&e));
+    let mut b = Battle::new(params.clone(), field, specs, seed);
+    let econ = [Economy::sound(pay); 2];
+    let names = ["the attacking town", "the defending town"];
+    if spec.trim() == "auto" {
+        let mut talks = parley::AutoTalks::new(p, econ, [f32::INFINITY; 2]);
+        let report = b.run_with(&mut |b| talks.stop(b));
+        match talks.agreed {
+            Some(o) => println!(
+                "{lineup}: after {:.0} s, {} offered {}, and it was accepted",
+                b.seconds(),
+                names[o.by as usize],
+                o.term.words(names)
+            ),
+            None => println!("{lineup}: no terms; fought out"),
+        }
+        print!("{report}");
+        return;
+    }
+    let (t, text) = spec
+        .split_once(':')
+        .unwrap_or_else(|| die("--parley expects T:TERMS or auto"));
+    let t: f32 = t
+        .trim()
+        .parse()
+        .unwrap_or_else(|_| die("--parley expects battle seconds before the colon"));
+    let term = Term::parse(text, 0).unwrap_or_else(|e| die(&e));
+    while b.seconds() < t && !b.finished() {
+        b.step();
+    }
+    let win = parley::forecast_odds(&b, p.runs);
+    let st = parley::standings(&b, win);
+    let a = parley::answer(p, &term, 1, &st, &econ);
+    println!(
+        "{lineup} [{:?}], after {:.0} s the attackers offer {}:",
+        params.model,
+        b.seconds(),
+        term.words(names)
+    );
+    println!(
+        "  the defenders {}: their odds {:.0}% (forecast of {} runs), {:.0}% of them out, \
+         morale {:.2}; wish to end it {:+.2}, the terms worth {:+.2} to them",
+        if a.accept { "accept" } else { "refuse" },
+        100.0 * a.odds,
+        p.runs,
+        100.0 * st[1].lost,
+        st[1].morale,
+        a.wish,
+        a.value
+    );
+    for by in 0..2u8 {
+        if let Some(o) = parley::propose(p, by, &st, &econ, [f32::INFINITY; 2]) {
+            println!(
+                "  (the AI for {} would offer {})",
+                names[by as usize],
+                o.term.words(names)
+            );
+        }
+    }
+    if !parley::can_talk(&b) {
+        println!("  (one side is broken by then: there is nobody to talk to)");
+    }
+    if a.accept && parley::can_talk(&b) {
+        b.stop();
+        print!("ended by terms: {}", b.run());
+    } else {
+        print!("fought out: {}", b.run());
+    }
 }
 
 /// One report per seed, fought on all threads.
@@ -467,7 +569,12 @@ fn main() {
         return;
     }
     if let Some(lineup) = &args.battle {
-        run_battle(lineup, &params.battle, &args);
+        run_battle(
+            lineup,
+            &params.battle,
+            (&params.parley, params.military.soldier_pay),
+            &args,
+        );
         return;
     }
     if args.tech_tree {
@@ -841,9 +948,10 @@ fn print_battles(sim: &Simulation) {
             sides[1],
             c.fought[0],
             c.fought[1],
-            match c.winner {
-                Some(w) => format!("{} won", sides[(w as usize).min(1)]),
-                None => "no decision".into(),
+            match (c.winner, &c.terms) {
+                (_, Some(t)) => format!("ended by terms: {t}"),
+                (Some(w), None) => format!("{} won", sides[(w as usize).min(1)]),
+                (None, None) => "no decision".into(),
             }
         );
         if let Some(w) = &c.conditions {

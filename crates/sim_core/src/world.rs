@@ -409,6 +409,10 @@ pub struct Town {
     /// Mercenaries, war bonds and citizens' trust (`war_finance.rs`).
     #[serde(default)]
     pub finance: crate::war_finance::Finance,
+    /// Tribute owed by terms agreed in battle, and the talks' tallies
+    /// (`parley.rs`).
+    #[serde(default)]
+    pub talks: crate::parley::TownTalks,
 }
 
 /// A squad on the march: out to `target`, battle on arrival, then home.
@@ -483,6 +487,9 @@ pub struct WarCounters {
     /// Mercenary companies hired (`war_finance.rs`).
     #[serde(default)]
     pub mercs_hired: u32,
+    /// Raids of this town's that ended by terms (`parley.rs`).
+    #[serde(default)]
+    pub terms: u32,
     pub tribute_paid: f32,
     pub tribute_received: f32,
     /// Wall pieces this town put up (new and mended), and what the market
@@ -952,6 +959,7 @@ pub fn setup(world: &mut World, mut db: Db, params: ModelParams, scenario: &Scen
             rent: 0.0,
             culture: spec.culture.clone().unwrap_or_default(),
             finance: Default::default(),
+            talks: Default::default(),
         });
 
         // Starting trades follow what the town can actually run, with food work weighted

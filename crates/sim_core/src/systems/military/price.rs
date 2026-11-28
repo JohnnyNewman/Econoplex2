@@ -126,6 +126,7 @@ pub(super) fn cost(
         losses: b.losses(people),
         gathered: crate::battle::Gathered::default(),
         conditions: b.params().conditions.words(&b.params().weather),
+        terms: None,
     }
 }
 

@@ -336,6 +336,12 @@ pub struct LiveView {
     /// Each side's commanders: squad, place and rank (`captains.rs`).
     #[serde(default)]
     pub captains: Vec<(usize, usize, super::Rank)>,
+    /// Talks (`parley.rs`; set by the war system): the Parley panel while
+    /// it is open, and the terms the battle ended by.
+    #[serde(default)]
+    pub parley: Option<crate::parley::ParleyView>,
+    #[serde(default)]
+    pub terms: Option<String>,
 }
 
 /// How a soldier is, as the clients draw them.
@@ -379,6 +385,9 @@ pub struct Cost {
     /// The conditions it was fought in, in words (`weather.rs`).
     #[serde(default)]
     pub conditions: Option<String>,
+    /// The terms it ended by, in words (`parley.rs`; `None`: fought out).
+    #[serde(default)]
+    pub terms: Option<String>,
 }
 
 impl BattleLog {

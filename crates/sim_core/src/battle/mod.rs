@@ -448,6 +448,7 @@ pub enum SquadState {
 /// What both models keep, so [`Battle`] reports on either the same way.
 trait Model {
     fn params(&self) -> &BattleParams;
+    fn params_mut(&mut self) -> &mut BattleParams;
     fn field(&self) -> &Field;
     fn seconds(&self) -> f32;
     /// Advance one step of `params.dt` battle seconds.
@@ -736,10 +737,27 @@ impl Battle {
 
     /// Run to the end with the current orders (auto-resolve).
     pub fn run(&mut self) -> Report {
+        self.run_with(&mut |_| false)
+    }
+
+    /// Like [`Self::run`], asking `stop` after each step whether the sides
+    /// agree to end it here (talks: `parley.rs`); a yes ends it at once.
+    pub fn run_with(&mut self, stop: &mut dyn FnMut(&Battle) -> bool) -> Report {
         while !self.finished() {
             self.step();
+            if !self.finished() && stop(self) {
+                self.stop();
+            }
         }
         self.finish()
+    }
+
+    /// End the battle where it stands, as both sides agreed (terms:
+    /// `parley.rs`): nobody holds the field, each side carries off its own
+    /// fallen, and the wounded live.
+    pub fn stop(&mut self) {
+        let t = self.seconds();
+        self.model_mut().params_mut().max_seconds = t;
     }
 
     pub fn field_size(&self) -> (f32, f32) {
@@ -819,6 +837,8 @@ impl Battle {
                     .map(|s| m.spec(s).clone())
                     .collect::<Vec<_>>(),
             ),
+            parley: None,
+            terms: None,
             lost: (0..m.count())
                 .map(|s| {
                     (0..m.spec(s).members.len())
@@ -884,6 +904,12 @@ impl Battle {
     /// Like [`Self::run_recorded`], and when each member lost to their town
     /// fell ([`Recording::lost`]).
     pub fn record(&mut self, every: f32) -> Recording {
+        self.record_with(every, &mut |_| false)
+    }
+
+    /// Like [`Self::record`], asking `stop` after each step whether the
+    /// sides agree to end it there ([`Self::run_with`]).
+    pub fn record_with(&mut self, every: f32, stop: &mut dyn FnMut(&Battle) -> bool) -> Recording {
         let m = self.model();
         let mut fell: Vec<Vec<f32>> = (0..m.count())
             .map(|s| vec![f32::INFINITY; m.spec(s).members.len()])
@@ -903,6 +929,9 @@ impl Battle {
         let mut next = every;
         while !self.finished() {
             self.step();
+            if !self.finished() && stop(self) {
+                self.stop();
+            }
             let (m, t) = (self.model(), self.seconds());
             for (s, fell) in fell.iter_mut().enumerate() {
                 for (member, at) in m.spec(s).members.iter().zip(fell.iter_mut()) {

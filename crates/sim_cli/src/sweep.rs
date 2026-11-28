@@ -94,6 +94,8 @@ struct Summary {
     trust: f64,
     bonds: f64,
     hires: f64,
+    /// Raids that ended by terms over the run (`parley.rs`).
+    terms: f64,
 }
 
 /// The table's column names; health bands name metrics by these.
@@ -102,9 +104,9 @@ pub const COLUMNS: [&str; NCOL] = [
     "raids", "captv", "prisn", "conq", "revolts", "ruled%", "moves", "glut%", "gwork%", "hh use",
     "in use", "happy", "capab", "reserve", "foodwk%", "farmwk%", "ms/day", "won%", "fallen",
     "armour", "war ms", "walls", "wall $", "ring%", "money", "coin lo", "coin hi", "trust",
-    "bonds", "hires",
+    "bonds", "hires", "terms",
 ];
-pub const NCOL: usize = 40;
+pub const NCOL: usize = 41;
 
 impl Summary {
     fn values(&self) -> [f64; NCOL] {
@@ -149,6 +151,7 @@ impl Summary {
             self.trust,
             self.bonds,
             self.hires,
+            self.terms,
         ]
     }
 
@@ -267,6 +270,7 @@ impl Summary {
                 s.wall_cost += t.war.wall_spent as f64;
                 s.migrants += t.moves.arrived as f64;
                 s.hires += t.war.mercs_hired as f64;
+                s.terms += t.war.terms as f64;
             }
         }
         s.starving = starve / people.max(1.0);
@@ -492,6 +496,7 @@ pub fn run(
             "trust",
             "bonds",
             "hires",
+            "terms",
         ];
         writeln!(
             f,

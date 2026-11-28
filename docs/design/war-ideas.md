@@ -140,6 +140,65 @@ Battles can end without a massacre.
 - **Builds on:** the live-battle pause, prisoners, per-ruler coin, and the
   planner's view of a town's strength.
 - **Size:** medium to large, because it needs a simple diplomacy model.
+- **Built** (`parley.rs`; parameters in `parley` in models.ron; carried
+  out in `systems/military/parley.rs`):
+  - **The terms.** Tribute (one side pays the other coin in its own
+    currency, at once or in daily instalments over `tribute_days`), a
+    prisoner swap, a ceasefire, or the defenders giving up their town.
+    Every accepted term ends the battle where it stands (`Battle::stop`):
+    nobody holds the field, each side carries off its own fallen, the
+    wounded live, and the raiders go home without plunder. Each side keeps
+    the prisoners it took unless the terms swap them.
+  - **Carried out through what exists.** Tribute goes through
+    `market::pay_abroad` and is booked as tribute paid and received;
+    instalments are owed in `Town::talks` and paid each step (save
+    version 21). Prisoners go to their captors as in a battle won. A town
+    given up is conquered (`fight::conquer`, which costs its trust as a
+    conquest does); a tributary that raided its ruler is set free.
+  - **The decision.** The side offered terms adds up how much it wants the
+    fighting over and what the terms are worth to it, and accepts at 0 or
+    more:
+    - `w_odds` (1.0) × (½ − its chance of winning if it fights on);
+    - `w_losses` (0.6) × its share of fighters out of the fight;
+    - `w_morale` (0.4) × (1 − the morale of its squads still fighting);
+    - `w_hardship` (0.3) × how badly its town is doing: what its coin has
+      lost, what its citizens' trust has lost, and how far its food is
+      below `food_months` (3);
+    - less `pride` (0.3);
+    - plus the terms' value in stakes. The stake is `stake_days` (30) of
+      a soldier's pay for everyone on the field. Tribute is counted in
+      the common unit, so a weak coin buys less peace, and tribute over
+      time is worth `later` (0.8). A swap is worth `prisoner_value` (0.6)
+      for all of one's men back, and a town `yield_value` (0.8).
+  - **The odds.** In the player's battle, the forecast's (20 runs from
+    where the battle stands); in auto-resolved battles, a quick estimate
+    from who still stands, their health, skill and squads' morale. Talks
+    need both sides still to have a squad fighting.
+  - **The AI.** Every `ai.check_seconds` (10) of battle time from 20 s
+    on, a side whose quick odds are under `ai.losing_below` (0.15) with
+    `ai.min_lost` (40%) of its fighters out offers the cheapest terms both
+    sides would accept: a ceasefire, a swap, tribute of each of `offers`
+    (0.25 to 1 stakes), then its own town. In an auto-resolved battle the
+    other side answers at once; in the player's battle the offer waits
+    for the player, and the battle holds.
+  - **In both clients.** A "Parley" button holds the battle and opens a
+    panel: the player's odds by the forecast, each term the player can
+    offer with the other side's likely answer, and what the other side
+    offers, to accept or refuse. A battle ended by terms says so.
+  - **In `econoplex-sim`.** `--battle LINEUP --parley T:TERMS` fights the
+    line-up T seconds, has the attackers offer TERMS (`ceasefire`, `swap`,
+    `yield`, `pay N [DAYS]`, `demand N [DAYS]`) and prints the answer
+    with its reasons; `--parley auto` fights it with the AI's talks. The
+    Battles section says which battles ended by terms, and the batch
+    table has a "terms" column.
+  - **Measured.** Over 16 seeds and 30 years (main first, then with
+    this): 13.1 of 66.9 raids a run end by terms, so 71% of raids are won
+    outright against 86%. Fewer die (272 against 347 fallen) and fewer
+    are carried off (252 captives against 311), while conquests stay the
+    same (10.9 against 11.0), some of them now towns given up. The
+    population ends at 2442 against 2302. The health bands hold: the
+    end-of-winter reserve is 5.3 months against 5.5 (± 0.9 and 0.6
+    between seeds), and happiness is 0.35 on both.
 
 ## 5. Sieges through the economy
 
@@ -288,7 +347,7 @@ bonds. Lose the war, and your currency and your citizens' trust both drop.
     - **What costs it.** A defence lost costs 0.1, being conquered another
       0.25, and the ruler killed or taken leading in person 0.2.
     - **The coin.** A loss knocks the coin's value down at once by
-      `coin_shock` (0.5) per trust lost, with towns issuing their own coin.
+      `coin_shock` (0.2) per trust lost, with towns issuing their own coin.
       The exchange rate then aims at trust^`trust_weight` of where it
       would.
     - **Recovery.** Trust comes back at `trust_recovery` (0.2%) of the gap
