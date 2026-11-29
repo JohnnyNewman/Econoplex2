@@ -244,6 +244,13 @@ fn siege_works_speed_breaching() {
     // home or without them.
     let breach = |materials: bool| {
         let mut s = world(4, false);
+        // A ram that outpaces the town's repairs, so the test is quick
+        // (the default one is slow, to give hunger its time).
+        s.world
+            .resource_mut::<sim_core::world::Params>()
+            .0
+            .siege
+            .ram_batter = 25.0;
         wall_up(&mut s, 1);
         assert!(march_on(&mut s, 0, 1, Stance::Starve, None), "no siege");
         food(&mut s, 1, true);
