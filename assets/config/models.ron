@@ -768,16 +768,16 @@
         trust_hunger: 0.02,    // trust lost a day at full hunger
         camp_pay: 0.5,         // each besieger's pay a day on top, as a share of a soldier's
         camp_saves: 0.5,       // a built camp saves this share of it
-        ram_batter: 25.0,      // hit points a ram batters off the weakest standing piece a day
+        ram_batter: 5.0,       // hit points a ram batters off the weakest standing piece a day
         ladders_cut: 0.5,      // ladders take this share off the wall's cover and higher ground
         sally_ratio: 1.2,      // the garrison sallies this many times the besiegers' number,
         sally_hunger: 0.15,    // or once this hungry
         relief_ratio: 1.0,     // an ally relieves with this many times the besiegers at home
-        max_days: 150.0,       // then the besiegers storm, or go home if weaker than the town
+        max_days: 200.0,       // then the besiegers storm, or go home if weaker than the town
         min_wall: 0.75,        // a wall is worth besieging with this share of its ring standing
         supply_days: 15.0,     // days of food the supply train keeps in the camp's packs
         leave_below: 0.8,      // an AI raid goes home from a walled town it cannot starve below this share of its strength
         starve_within: 120.0,  // an AI raid besieges a town whose food lasts at most this long (and its home can feed the camp as long)
-        starve_soon: 20.0,     // it storms a breach unless the town's food runs out within this many days
+        starve_soon: 70.0,     // it storms a breach unless the town's food runs out within this many days
     ),
 )

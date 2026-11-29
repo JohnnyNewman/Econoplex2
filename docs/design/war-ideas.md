@@ -232,7 +232,7 @@ starves.
     2 days), a ram (6 beams, 10 wood, 4 days) and ladders (15 wood, 2
     days), taking the materials from its home town's market. The camp
     saves `camp_saves` (half) of the camp pay. The ram batters
-    `ram_batter` (25) hit points a day off the weakest standing piece of
+    `ram_batter` (5) hit points a day off the weakest standing piece of
     wall. Ladders take `ladders_cut` (half) off the wall's cover and
     higher ground when the camp storms.
   - **Upkeep.** Each besieger costs `camp_pay` (half) a soldier's pay a
@@ -251,7 +251,7 @@ starves.
     and its home can feed the camp as long. It goes home when it is weaker
     than `leave_below` (0.8) of the town, and otherwise storms. Once the
     siege is laid, it storms a breach unless the town will starve within
-    `starve_soon` (20) days. After `max_days` (150), it storms if it is
+    `starve_soon` (70) days. After `max_days` (200), it storms if it is
     stronger and goes home if not.
   - **Player controls.** Orders `siege <town> auto|starve|storm|leave`
     and `sally <town>`. Both clients' governance panels have a "siege"
@@ -263,15 +263,24 @@ starves.
     to a siege". The batch table has "sieges" and "surr" columns (sieges
     laid and towns that gave up, per run).
   - **Measured.** Over 16 seeds and 30 years (main first, then with
-    this, raids auto-resolved on the soldier model), 2.6 sieges are laid
-    per run (± 3.1 between seeds). No town gave up to one: towns hold
-    about 100 days of food and keep working the land inside the walls,
-    so a ram breach and a storm end most sieges first. Raids (67.7 and
-    67.9 a run), raids won (67% and 66%), conquests (9.6 and 9.8) and the
-    fallen (275 and 280) stay within the spread between seeds. The
-    population ends at 2477 and 2466. The health bands hold: starve% is
-    0.00 on both, the end-of-winter reserve is 5.43 and 5.30 months, and
-    happiness is 0.35 and 0.36.
+    this, raids auto-resolved on the soldier model), 1.6 sieges are laid
+    per run (± 2.2 between seeds) and 0.44 towns give up to one, so 27%
+    of sieges end in surrender. The rest end in a storm, a sally or
+    relief, or the besiegers going home after `max_days` or when home
+    cannot feed them. Raids (67.9 and 65.6 a run), raids won (66% and
+    67%), conquests (9.8 and 10.1) and the fallen (280 and 264) stay
+    within the spread between seeds. The population ends at 2466 and
+    2479. The health bands hold: starve% is 0.00 and 0.03 (± 0.03), the
+    end-of-winter reserve is 5.30 and 5.40 months, and happiness is 0.36
+    and 0.35.
+  - **Tuned for hunger.** At first no town gave up in the batch. The ram
+    (then 25 hit points a day) breached at day 45 to 60 while the town
+    still had 40 to 100 days of food, and the AI stormed the breach
+    unless the food would run out within 20 days. Now the ram batters 5
+    a day, so a town repairing its wall can keep up with it, the AI
+    waits at a breach while the town's food runs out within 70 days, and
+    a siege lasts at most 200 days. Towns stocked for longer are still
+    stormed. A town gives up some 75 to 190 days into a siege.
 
 ## 6. Commanders as people
 

@@ -167,17 +167,17 @@ impl Default for SiegeParams {
             trust_hunger: 0.02,
             camp_pay: 0.5,
             camp_saves: 0.5,
-            ram_batter: 25.0,
+            ram_batter: 5.0,
             ladders_cut: 0.5,
             sally_ratio: 1.2,
             sally_hunger: 0.15,
             relief_ratio: 1.0,
-            max_days: 150.0,
+            max_days: 200.0,
             min_wall: 0.75,
             supply_days: 15.0,
             leave_below: 0.8,
             starve_within: 120.0,
-            starve_soon: 20.0,
+            starve_soon: 70.0,
         }
     }
 }
