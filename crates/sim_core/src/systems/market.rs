@@ -412,6 +412,8 @@ pub fn settle(
 
     // Caravans: move bulk goods from cheap to expensive towns when the margin covers transport.
     let trade_round = clock.every_months(mp.trade_interval);
+    // No caravan goes to or from a town under siege (siege.rs).
+    let besieged = crate::siege::besieged(&towns);
     if trade_round {
         let n = towns.0.len();
         for p in 0..np {
@@ -421,7 +423,7 @@ pub fn settle(
             }
             for a in 0..n {
                 for b in 0..n {
-                    if a == b {
+                    if a == b || besieged[a] || besieged[b] {
                         continue;
                     }
                     let (pa, pb) = (towns.0[a].price[p], towns.0[b].price[p]);
@@ -503,16 +505,10 @@ pub fn settle(
     }
 
     if trade_round {
-        exchange_rates(
-            &mut towns,
-            &store,
-            mp,
-            &params.war_finance,
-            cal.every(mp.trade_interval),
-        );
+        exchange_rates(&mut towns, &store, &params, cal.every(mp.trade_interval));
     }
 
-    food_imports(&mut towns, &db, &params, &terrain, trade_round);
+    food_imports(&mut towns, &db, &params, &terrain, trade_round, &besieged);
 
     crate::farming::regrow(&towns, &db, &params, &env, &mut sites);
 }
@@ -791,7 +787,14 @@ pub fn firm_finances(
 /// the seller's price plus transport, paying from its treasury and owing the
 /// rest. Each step a town with debts pays the step's share of its treasury above its
 /// reserve toward them; debts grow with interest.
-fn food_imports(towns: &mut Towns, db: &Db, params: &Params, terrain: &Terrain, round: bool) {
+fn food_imports(
+    towns: &mut Towns,
+    db: &Db,
+    params: &Params,
+    terrain: &Terrain,
+    round: bool,
+    besieged: &[bool],
+) {
     use crate::policy::Imports;
     let mp = &params.market;
     let ip = &mp.imports;
@@ -832,6 +835,9 @@ fn food_imports(towns: &mut Towns, db: &Db, params: &Params, terrain: &Terrain, 
         return;
     }
     for b in 0..n {
+        if besieged[b] {
+            continue;
+        }
         let pop = towns.0[b].residents.len().max(1) as f32;
         let aim = super::decide::market_food_target(db, &towns.0[b], params);
         let importing = match towns.0[b].policy.food_imports {
@@ -847,7 +853,7 @@ fn food_imports(towns: &mut Towns, db: &Db, params: &Params, terrain: &Terrain, 
         for &(f, value) in &db.foods {
             let f = f as usize;
             for a in 0..n {
-                if a == b || need <= 0.0 {
+                if a == b || need <= 0.0 || besieged[a] {
                     continue;
                 }
                 let road = terrain.road(a, b);
@@ -1052,10 +1058,10 @@ pub fn pay_abroad(
 fn exchange_rates(
     towns: &mut Towns,
     store: &AgentStore,
-    mp: &crate::config::MarketParams,
-    fp: &crate::war_finance::WarFinanceParams,
+    params: &Params,
     cal: crate::calendar::Calendar,
 ) {
+    let (mp, fp) = (&params.market, &params.war_finance);
     if mp.treasury != crate::config::Treasury::Issues {
         return;
     }
@@ -1076,8 +1082,11 @@ fn exchange_rates(
             .sum::<f32>()
             + towns.0[c].treasury.coins().max(0.0);
         let share = abroad / (abroad + home).max(1e-3);
-        // A coin aims lower while its citizens' trust is short.
-        *target = crate::war_finance::trust_factor(&towns.0[c], fp) / (1.0 + ex.pressure * share);
+        // A coin aims lower while its citizens' trust is short, and while
+        // the town starves under siege (siege.rs).
+        *target = crate::war_finance::trust_factor(&towns.0[c], fp)
+            * crate::siege::coin_factor(towns, c, &params.siege)
+            / (1.0 + ex.pressure * share);
     }
     // Relative to the others: the common unit is the average coin.
     let mean = targets.iter().sum::<f32>() / n.max(1) as f32;

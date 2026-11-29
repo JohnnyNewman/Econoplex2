@@ -96,6 +96,10 @@ struct Summary {
     hires: f64,
     /// Raids that ended by terms over the run (`parley.rs`).
     terms: f64,
+    /// Sieges laid over the run, and how many ended in the town's
+    /// surrender (`siege.rs`).
+    sieges: f64,
+    surrenders: f64,
 }
 
 /// The table's column names; health bands name metrics by these.
@@ -104,9 +108,9 @@ pub const COLUMNS: [&str; NCOL] = [
     "raids", "captv", "prisn", "conq", "revolts", "ruled%", "moves", "glut%", "gwork%", "hh use",
     "in use", "happy", "capab", "reserve", "foodwk%", "farmwk%", "ms/day", "won%", "fallen",
     "armour", "war ms", "walls", "wall $", "ring%", "money", "coin lo", "coin hi", "trust",
-    "bonds", "hires", "terms",
+    "bonds", "hires", "terms", "sieges", "surr",
 ];
-pub const NCOL: usize = 41;
+pub const NCOL: usize = 43;
 
 impl Summary {
     fn values(&self) -> [f64; NCOL] {
@@ -152,6 +156,8 @@ impl Summary {
             self.bonds,
             self.hires,
             self.terms,
+            self.sieges,
+            self.surrenders,
         ]
     }
 
@@ -271,6 +277,8 @@ impl Summary {
                 s.migrants += t.moves.arrived as f64;
                 s.hires += t.war.mercs_hired as f64;
                 s.terms += t.war.terms as f64;
+                s.sieges += t.war.sieges as f64;
+                s.surrenders += t.war.surrenders as f64;
             }
         }
         s.starving = starve / people.max(1.0);
@@ -497,6 +505,8 @@ pub fn run(
             "bonds",
             "hires",
             "terms",
+            "sieges",
+            "surrenders",
         ];
         writeln!(
             f,

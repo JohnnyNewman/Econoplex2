@@ -45,7 +45,7 @@ pub struct GameArgs {
     pub product_space: bool,
     /// Start with the culture overlay on.
     pub culture: bool,
-    /// The town the player governs (overrides scenario.ron).
+    /// The town the player governs (overrides scenario.ron and a loaded save).
     pub player: Option<String>,
     /// Orders given on day 0, as typed in the CLI (e.g. "tax Greenvale income 0.1").
     pub orders: Vec<String>,
@@ -153,7 +153,7 @@ pub fn parse() -> GameArgs {
                      --zoom F         camera zoom (default 1.6; smaller is closer)\n\
                      --no-economy     start with the economy panel closed\n\
                      --product-space  start with the product space overlay (P) on\n\
-                     --player NAME    govern this town (default: scenario.ron's player)\n\
+                     --player NAME    govern this town (default: scenario.ron's, or the save's, player)\n\
                      --order TEXT     give an order on day 0 (repeatable), as in the CLI\n\
                      --set PATH=VALUE change models.ron for this run (repeatable)\n\
                      --battle LINEUP  fight a line-up on battle.model and play it back\n\
@@ -207,6 +207,18 @@ pub fn load_at_start(world: &mut World) {
         Err(e) => {
             eprintln!("error: cannot load {}: {e}", path.display());
             std::process::exit(1);
+        }
+    }
+    // `--player` governs another town than the save's.
+    let player = world.resource::<GameArgs>().player.clone();
+    if let Some(name) = player {
+        let town = world
+            .resource::<sim_core::Towns>()
+            .0
+            .iter()
+            .position(|t| t.name == name);
+        if let Some(t) = town {
+            world.resource_mut::<sim_core::policy::PlayerTown>().0 = Some(t as u16);
         }
     }
 }

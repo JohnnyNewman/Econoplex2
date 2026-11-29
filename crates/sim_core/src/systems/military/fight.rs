@@ -399,7 +399,7 @@ pub(super) fn muster_militia(
 
 /// Where to record a field battle for the view: the log, the town fought
 /// over, the field's centre on the map and the attackers' heading.
-struct Record<'a> {
+pub(super) struct Record<'a> {
     log: &'a mut crate::battle::BattleLog,
     town: u16,
     at: (f32, f32),
@@ -415,7 +415,7 @@ struct Record<'a> {
 /// back to the people: the dead die, the wounded are badly hurt. Returns
 /// whether the attackers won and how many died on each side.
 #[allow(clippy::too_many_arguments)]
-fn field_battle(
+pub(super) fn field_battle(
     store: &mut AgentStore,
     db: &Db,
     params: &Params,
@@ -482,7 +482,7 @@ fn field_battle(
 /// Whether the attackers won, each side's dead, the battle fought with
 /// each squad's side and people (`None`: one side had nobody), and the
 /// terms it ended by (`parley.rs`).
-type FieldOutcome = (
+pub(super) type FieldOutcome = (
     bool,
     u32,
     u32,

@@ -434,6 +434,9 @@ pub struct Raid {
     /// Fought and marching home.
     #[serde(default)]
     pub back: bool,
+    /// Sitting down before a walled target (`siege.rs`).
+    #[serde(default)]
+    pub siege: Option<crate::siege::Siege>,
 }
 
 /// A town's tallies for the price indices this year so far (see
@@ -490,6 +493,21 @@ pub struct WarCounters {
     /// Raids of this town's that ended by terms (`parley.rs`).
     #[serde(default)]
     pub terms: u32,
+    /// Sieges (`siege.rs`): laid by this town, suffered, given up to (the
+    /// town's surrenders), sallies by its garrison, sieges of its allies it
+    /// relieved, and siege works it built.
+    #[serde(default)]
+    pub sieges: u32,
+    #[serde(default)]
+    pub besieged: u32,
+    #[serde(default)]
+    pub surrenders: u32,
+    #[serde(default)]
+    pub sallies: u32,
+    #[serde(default)]
+    pub reliefs: u32,
+    #[serde(default)]
+    pub siege_works: u32,
     pub tribute_paid: f32,
     pub tribute_received: f32,
     /// Wall pieces this town put up (new and mended), and what the market

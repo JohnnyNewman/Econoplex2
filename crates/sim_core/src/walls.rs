@@ -143,6 +143,21 @@ impl TownWalls {
         !self.pieces.is_empty()
     }
 
+    /// Whether map point `p` lies inside the ring (false with no ring).
+    pub fn inside(&self, p: (f32, f32)) -> bool {
+        let n = self.pieces.len();
+        if n == 0 {
+            return false;
+        }
+        let c = self
+            .pieces
+            .iter()
+            .fold((0.0, 0.0), |c, q| (c.0 + q.a.0, c.1 + q.a.1));
+        let c = (c.0 / n as f32, c.1 / n as f32);
+        let r = (self.pieces[0].a.0 - c.0).hypot(self.pieces[0].a.1 - c.1);
+        (p.0 - c.0).hypot(p.1 - c.1) < r
+    }
+
     /// Pieces standing (built and not battered down), and pieces in all.
     pub fn standing(&self) -> (usize, usize) {
         let up = self

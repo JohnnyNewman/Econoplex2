@@ -133,13 +133,19 @@ pub fn assign(
     let nk = db.content.nature.len();
     // (site, amount left, position), per town and kind.
     type Site = (Entity, f32, (f32, f32));
+    // A town under siege works nothing outside its wall (siege.rs).
+    let besieged = crate::siege::besieged(&towns);
     let mut nature: Vec<Vec<Vec<Site>>> = towns
         .0
         .iter()
-        .map(|town| {
+        .zip(&besieged)
+        .map(|(town, &shut)| {
             let mut by_kind = vec![Vec::new(); nk];
             for &e in &town.nature_sites {
                 if let Ok((n, p)) = sites.get(e) {
+                    if shut && !town.walls.inside((p.x, p.y)) {
+                        continue;
+                    }
                     by_kind[n.kind as usize].push((e, n.amount, (p.x, p.y)));
                 }
             }

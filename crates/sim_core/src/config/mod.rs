@@ -77,6 +77,9 @@ pub struct ModelParams {
     /// Talks in the middle of a battle (`parley.rs`).
     #[serde(default)]
     pub parley: crate::parley::ParleyParams,
+    /// Sieges through the economy (`siege.rs`).
+    #[serde(default)]
+    pub siege: crate::siege::SiegeParams,
 }
 
 impl ModelParams {

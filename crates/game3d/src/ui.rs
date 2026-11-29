@@ -3,7 +3,7 @@
 //! - **Town:** pick a town; population, treasury, ruler, its buildings, and its
 //!   market (stock and price per good). "Look at" moves the camera there.
 //! - **Govern:** the town's levers (taxes, wages, public spending, immigration,
-//!   minting, war, doctrine, mercenaries and war bonds), raids and building
+//!   minting, war, doctrine, mercenaries, war bonds and sieges), raids and building
 //!   commissions. Every button sends an order
 //!   in the CLI's text syntax; the simulation applies it at its next tick, and
 //!   the panel shows the new value once the next snapshot arrives.
@@ -63,6 +63,11 @@ fn hide_ui(
     for mut v in &mut roots {
         v.set_if_neq(want);
     }
+}
+
+/// Panels that start on town `town` (`--focus-town`).
+pub fn panels_on(town: usize) -> impl Resource {
+    Panels { town, ..default() }
 }
 
 /// What the panels have selected.
@@ -330,6 +335,7 @@ vitamins {}",
     let name = town.name.clone();
     let pol = town.policy.clone();
     let finance = town.finance.clone();
+    let siege = town.siege.clone();
     egui::Window::new(format!("Govern {name}"))
         .default_pos([1250.0, 60.0])
         .default_width(300.0)
@@ -483,6 +489,22 @@ vitamins {}",
                 }
                 ui.label(finance.bonds_words());
             });
+            // Sieges (siege.rs): what its raids do at a walled town, and a
+            // sally of its garrison when besieged.
+            ui.horizontal(|ui| {
+                ui.label(format!("{:<16}", "siege"));
+                for word in ["auto", "starve", "storm", "leave"] {
+                    if ui.selectable_label(siege.stance == word, word).clicked()
+                        && siege.stance != word
+                    {
+                        send(&mut state, format!("siege {name} {word}"));
+                    }
+                }
+                if ui.button("sally").clicked() {
+                    send(&mut state, format!("sally {name}"));
+                }
+            });
+            ui.label(siege.words());
             ui.separator();
             // Raids.
             let others: Vec<usize> = (0..snap.towns.len()).filter(|&o| o != ti).collect();

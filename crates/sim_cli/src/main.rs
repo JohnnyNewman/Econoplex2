@@ -921,7 +921,10 @@ const BATTLES_SHOWN: usize = 8;
 /// would have done, what the side holding the field gathered (idea 3), and
 /// each town's losses and gatherings over the whole run.
 fn print_battles(sim: &Simulation) {
-    let log = sim.world.resource::<sim_core::battle::BattleLog>();
+    // A loaded save starts with no battle log.
+    let Some(log) = sim.world.get_resource::<sim_core::battle::BattleLog>() else {
+        return;
+    };
     if log.costs.is_empty() {
         return;
     }

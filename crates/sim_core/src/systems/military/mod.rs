@@ -24,6 +24,7 @@ mod loot;
 mod parley;
 mod planner;
 mod price;
+mod siege;
 
 use fight::*;
 pub use kit::*;
@@ -404,7 +405,66 @@ pub fn military(
                 continue;
             }
         }
-        if arrived && !raid.fought {
+        // At a walled town: storm it, sit down before it, or go home
+        // (siege.rs).
+        let go = if !arrived || raid.fought {
+            siege::Go::Wait
+        } else if raid.siege.is_some() {
+            siege::step(
+                &mut raid,
+                t,
+                &mut towns,
+                store,
+                &mut squads,
+                &db,
+                &params,
+                &fight,
+                &gear_defs,
+                &mut rng,
+                &clock,
+                &terrain,
+            )
+        } else {
+            let go = siege::arrive(&raid, t, &towns, store, &db, &params, &fight);
+            if matches!(go, siege::Go::Wait) {
+                siege::begin(&mut raid, t, &mut towns);
+            }
+            go
+        };
+        if arrived && !raid.fought && matches!(go, siege::Go::Home) {
+            raid.fought = true;
+            raid.back = true;
+            siege::lift(&mut raid, t, &mut towns);
+        }
+        if arrived && !raid.fought && matches!(go, siege::Go::Surrender) {
+            raid.fought = true;
+            raid.back = true;
+            raid.siege = None;
+            let d = raid.target as usize;
+            towns.0[d].war.surrenders += 1;
+            // Conquered as if stormed, with nobody fallen.
+            aftermath(
+                &mut commands,
+                &mut raid,
+                t,
+                &mut towns,
+                store,
+                &db,
+                &models,
+                &params,
+                &fight,
+                &mut rng,
+                Outcome {
+                    won: true,
+                    fallen_a: 0,
+                    fallen_d: 0,
+                    defenders: Vec::new(),
+                    attack: f32::INFINITY,
+                    defense: 0.0,
+                },
+            );
+        }
+        if arrived && !raid.fought && matches!(go, siege::Go::Storm) {
             raid.fought = true;
             raid.back = true;
             let live_ok = links.live.as_ref().is_some_and(|l| l.0)
@@ -418,6 +478,14 @@ pub fn military(
             // (battle/weather.rs).
             let mut params = params.clone();
             params.0.battle.conditions = crate::battle::Conditions::at(&env, raid.target as usize);
+            // Siege ladders take some of the wall's cover and higher ground.
+            if let Some(s) = raid.siege.take() {
+                if s.ladders {
+                    let keep = 1.0 - params.siege.ladders_cut.clamp(0.0, 1.0);
+                    params.0.battle.wall_cover *= keep;
+                    params.0.battle.wall_ground *= keep;
+                }
+            }
             if live_ok {
                 let player = links.player.as_ref().and_then(|p| p.0).unwrap();
                 if let Some(live) = prepare_live_battle(
@@ -480,10 +548,12 @@ pub fn military(
         towns.0[t].raid = Some(raid);
     }
 
-    // --- new raids
+    // --- new raids (none out of a town under siege)
+    let besieged = crate::siege::besieged(&towns);
     for t in 0..n_towns {
         let town = &towns.0[t];
         if town.raid.is_some()
+            || besieged[t]
             || clock.tick < town.raid_ready
             || town.squad.len() < mp.min_raid_squad
         {
@@ -548,6 +618,7 @@ pub fn military(
             squad: Some(squad),
             progress: 0.0,
             back: false,
+            siege: None,
         });
     }
 }
