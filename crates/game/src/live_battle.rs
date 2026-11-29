@@ -937,7 +937,7 @@ mod tests {
         }
         assert!(waited, "the player's raid never reached a battle");
         let v = s.world.resource::<LiveBattle>().view.clone().unwrap();
-        // Watched battles fight on the soldier model; auto-resolve stays on squads.
+        // Watched battles fight on the soldier model (`battle.live_model`).
         assert!(
             v.on_soldiers(),
             "the live battle is not on the soldier model"
