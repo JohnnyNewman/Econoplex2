@@ -351,7 +351,10 @@
     battle: (
         // Squads: each squad a disc, settled with dice per squad. Soldiers: every
         // soldier simulated (docs/design/battle-per-soldier.md, `soldiers` below).
-        model: Squads,
+        // Auto-resolved raids fight on this model. The raid planner's forecasts
+        // and the live win-chance forecast stay on Squads, which is cheaper
+        // (see "Auto-resolve switched to soldiers" in that doc).
+        model: Soldiers,
         // Battles the player watches and commands fight on this model.
         live_model: Soldiers,
         dt: 1.0,                   // seconds per step

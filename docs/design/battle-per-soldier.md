@@ -43,8 +43,9 @@ clients do not change in step 1.
 
 `models.ron` chooses the model with `battle.model: Squads | Soldiers`. This
 follows the standing rule that a component stays swappable, so a seed sweep can
-compare the two models. The default stays `Squads` until the budget below has
-been measured on real raids.
+compare the two models. `models.ron` sets `Soldiers` since the 40-year
+comparison in "Auto-resolve switched to soldiers"; the code's default stays
+`Squads`.
 
 `Battle` becomes an enum over the two models with the same methods. That is not
 a compatibility shim: both models stay real options.
@@ -337,10 +338,10 @@ So the soldier model may cost about 20 times the squad model at 4,000 soldiers.
 It must not cost more than 1 ms per battle second.
 
 **What stays on the squad model.** The war planner's forecasts (`FORECASTS =
-3` per possible raid, every muster) and the economy's auto-resolved raids stay
-on squads, because they are cheap. A forecast is a guess, so it may use the
-cheaper model. Whether auto-resolve moves to soldiers waits for a 40-year
-comparison of time per tick and of outcomes.
+3` per possible raid, every muster) and the live win-chance forecast stay on
+squads, because they are cheap. A forecast is a guess, so it may use the
+cheaper model. The economy's auto-resolved raids moved to soldiers after the
+40-year comparison in "Auto-resolve switched to soldiers".
 
 **How it is measured.** `econoplex-sim --battle L --profile` prints:
 
@@ -429,7 +430,8 @@ rate with room for chance:
 5. Going round a flank and setting a front from the battle panels. Done, as
    an order API for RTS control (see "Battle controls").
 6. A 40-year comparison of auto-resolve on soldiers against squads. Switch the
-   default only if it is affordable and the outcomes make sense.
+   default only if it is affordable and the outcomes make sense. Done: see
+   "Auto-resolve switched to soldiers".
 
 ## Where steps 1 and 2 stand
 
@@ -552,8 +554,9 @@ with `cargo test -p sim_core replay_size -- --ignored --nocapture` (seed 1):
 | the yardstick, 50 squads of 40 a side | 4,000 | 6.4 min | 78 | 2.1 MB |
 
 The battle log keeps the newest 16 (`BattleLog::KEEP`), so even 16 yardstick
-battles stay near 33 MB. Auto-resolved raids are on the squad model by
-default (`battle.model`), so a default game records no soldiers at all.
+battles stay near 33 MB. Auto-resolved raids fight on soldiers too since
+"Auto-resolve switched to soldiers", but they are far smaller than the
+yardstick, so their records are a fraction of that.
 
 **Orders.** Step 5 first added `Flank` and `Form` as orders of their own.
 They were replaced before it was merged by an order API that the mouse
@@ -1678,11 +1681,56 @@ ms per battle second):
    substep; the front rank looks 3 m round, not 4; a half-second substep
    while in contact, which halves the cost.
 
+## Auto-resolve switched to soldiers
+
+`econoplex-sim --years 40 --seeds 16 --sweep battle.model=Squads,Soldiers
+--bands assets/config/health_bands.ron`, a release build of main after the
+captains, weather, walls, talks and mercenaries, on 4 threads of a shared
+machine. Means over the 16 seeds, ± one standard deviation:
+
+| Metric | Squads | Soldiers |
+| --- | --- | --- |
+| pop | 3328 ± 240 | 3413 ± 215 |
+| food/cap | 0.74 ± 0.15 | 0.71 ± 0.13 |
+| reserve (months) | 3.13 ± 0.65 | 3.34 ± 0.73 |
+| raids | 92.7 ± 12.2 | 90.3 ± 20.0 |
+| raids won | 71.8% ± 5.8 | 67.1% ± 8.5 |
+| conquests | 16.5 ± 2.7 | 13.8 ± 5.0 |
+| revolts | 5.0 ± 2.2 | 4.3 ± 3.2 |
+| captives | 397 ± 60 | 368 ± 103 |
+| raids ended on terms | 16.5 ± 3.7 | 17.1 ± 6.2 |
+| soldiers fallen (both sides) | 411 ± 63 | 385 ± 87 |
+| swords at the end | 73 ± 37 | 87 ± 34 |
+| armour and shields at the end | 2322 ± 235 | 2263 ± 319 |
+| ms per economy day | 832 ± 225 | 991 ± 100 |
+| military system, ms per raid | 243 ± 186 | 543 ± 280 |
+
+Both models pass all five health bands (divergence 30.55 and 30.47, starving
+0.01% and 0.02%).
+
+**Outcomes agree.** The soldier model's fallen are 0.94 of the squad
+model's (4.3 against 4.4 per raid). Every column is within one standard
+deviation. Conquests and raids won are a little lower on soldiers, but the
+soldier runs spread twice as wide there.
+
+**Affordable.** The military system costs about 0.3 s more per raid on
+soldiers. That is far under the 2 s budget for one auto-resolved battle,
+and about 27 s over a 40-year run of some 90 raids. The military system
+costs more per raid on both models than at step 6, because a raid now
+carries captains, weather, walls, talks and hired companies, and the
+planner's forecasts still dominate it. The 19% gap in ms per economy day is
+inside the squad runs' spread on this shared machine.
+
+**So `battle.model` is now `Soldiers`.** Auto-resolved raids fight soldier
+by soldier, the same model as battles the player watches. The raid
+planner's forecasts (`planner.rs`) and the live win-chance forecast
+(`forecast.rs`) still name `BattleModel::Squads` themselves, so the speed
+they need is kept. `BattleModel::default()` stays `Squads` for code and
+tests that build parameters by hand; `--sweep battle.model=Squads` brings
+the old behaviour back for a run.
+
 ## Open questions
 
-- Should auto-resolved raids ever use the soldier model, or only battles the
-  player watches? Step 6 found it affordable, and death is now one rule on
-  both models (see "Death, initiative and headroom").
 - Should friendly fire from arrows be on by default?
 - Should a soldier who is down but alive be carried off (captives, or the
   wounded saved by their side), or does that wait for the aftermath?
