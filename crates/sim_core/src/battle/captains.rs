@@ -92,7 +92,7 @@ impl Default for CaptainParams {
             per: 25.0,
             aura: 0.008,
             radius: 25.0,
-            wall_aura: 0.4,
+            wall_aura: 0.45,
             shock: 0.15,
             shock_radius: 30.0,
             ruler_aura: 2.0,

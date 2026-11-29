@@ -197,7 +197,7 @@ impl SoldierBattle {
 
     /// The attackers at the wall batter it: each soldier in line within his
     /// reach of the piece his squad assaults who strikes nobody strikes it,
-    /// by his weapon's damage times `wall_taken`. A piece battered down is a
+    /// by his weapon's damage times `soldiers.wall_taken`. A piece battered down is a
     /// breach, and every way is planned again.
     pub(super) fn batter_walls(&mut self) {
         let Some(ring) = self.ring.take() else {
@@ -209,7 +209,7 @@ impl SoldierBattle {
 
     fn batter_with(&mut self, ring: &Ring) {
         let dt = self.params.soldiers.substep;
-        let taken = self.params.wall_taken;
+        let taken = self.params.soldiers.wall_taken;
         let mut breached = Vec::new();
         for c in 0..self.squads.len() {
             let s = &self.squads[c];

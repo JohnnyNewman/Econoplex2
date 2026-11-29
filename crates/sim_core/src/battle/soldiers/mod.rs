@@ -118,6 +118,9 @@ pub struct SoldierParams {
     pub crush_bodies: u8,
     /// Whether arrows can hit friends where they land.
     pub friendly_fire: bool,
+    /// Share of a blow's pierce, slash and blunt damage a town wall takes
+    /// on this model (the squad model's is `battle.wall_taken`).
+    pub wall_taken: [f32; 3],
     /// Phases 3 and 4 run on all threads from this many soldiers on.
     pub parallel_from: usize,
 }
@@ -162,6 +165,7 @@ impl Default for SoldierParams {
             hit_radius: 0.5,
             crush_bodies: 4,
             friendly_fire: true,
+            wall_taken: [0.1, 0.1, 1.0],
             parallel_from: 2048,
         }
     }
