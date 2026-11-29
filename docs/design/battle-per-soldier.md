@@ -1553,12 +1553,17 @@ and the first squads break. The targets for it:
 | --- | --- | --- |
 | First 400 s, one core | ≤ 1.5 ms per battle second | yes: 0.95 to 1.17 |
 | First 400 s, four threads | ≤ 1 ms per battle second | no: 1.14 to 1.20 here |
-| Town, one core | ≤ 2 × open | no: 1.7 to 2.1 × here |
+| Town, one core | ≤ 2 × open | yes: 1.6 to 1.75 × here (see "The town") |
 
 `engaged_phase_within_budget` in `sim_core/tests/battle_budget.rs` asserts
 the first; the town stays at three times open there, as before.
-`engaged_phase_targets` holds the other two and is ignored until they
-hold (`cargo test --release --test battle_budget -- --ignored`). All
+`engaged_phase_targets` holds the other two and is ignored until the
+four-thread one holds too (`cargo test --release --test battle_budget --
+--ignored`). The one-core budgets time the CPU time of the battle's
+thread (`/proc/thread-self/schedstat`), not the wall clock, so a machine
+busy with other work no longer fails them: with eight busy loops beside
+it, the test's wall time went from 10 s to 25 s and its figures stayed
+where they were. All
 figures below are on the shared 4-core machine this was written on, at
 loads of 5 to 10, the best of three or more runs.
 
@@ -1645,14 +1650,41 @@ Tried and dropped, all bit-identical:
 - chunks of 64 soldiers in phases 3 and 4 instead of 256: no difference
   to measure.
 
-**The town.** Over the first 400 s a town costs 1.7 to 2.1 times open on
-one core, but only 1.4 times as many instructions. The difference is the
-obstacle queries' memory: `Nav::resolve` for everyone near a house in phase
-5, the runners' `home_dir`, and `clear_slot` and `steer` in phase 3. Phase
-3 costs 1.3 to 1.7 ms per battle second in the town against 0.7 to 0.8 in
-the open, and phase 5 0.4 to 0.5 against 0.17 to 0.2. That is the walls
-and towns work's code (`nav.rs`), changing as this was written, so it is
-left until that lands.
+**The town.** Over the first 400 s a town cost 1.7 to 2.1 times open on
+one core, but only 1.46 times as many instructions (7.08 G against 4.84 G
+under cachegrind). Its cache misses were no more than the open battle's.
+The rest was branches: 40.9 M mispredicted against 21.7 M. Three things in
+`nav.rs` made most of the difference, and all three are now cheaper, with
+the same fingerprints as before (nine line-ups in towns, walled towns and
+the open, two seeds each, on one thread and four: positions, morale and
+the report every 97 substeps and at the end):
+
+- The runners' flow field home: two 600 × 400 grids, made inside the
+  battle the first time a side runs. It was Dijkstra's search on a binary
+  heap, about 0.21 ms per battle second of the first 400 s. Now it is a
+  bucket per metre of length, with each cell's neighbours looked at
+  straight rather than through a loop with a bounds check per step (see
+  `Nav::home_cost` for why that gives the same lengths to the bit). It
+  takes 122 M instructions and 0.23 M mispredictions, against 352 M and
+  3.8 M.
+- `home_dir` looked at all eight neighbours of a runner's cell on every
+  substep, reading three rows of the field. Each cell's way down is now
+  worked out once, with the field (`Nav::home_way`, the same `STEPS`
+  order, so ties fall as before), and `home_dir` reads one number.
+- `Shapes::near`, asked about 13,600 times a substep (whether a step, a
+  slot or a soldier is near a house), divided by the bucket size and
+  turned the result into a `usize`, which on x86-64 takes a branch. It
+  now multiplies by the exact inverse and converts through `u32`, giving
+  the same bucket. That alone took 380 M instructions and 3 M
+  mispredictions off the town.
+
+Now the town takes 6.36 G instructions and 33.8 M mispredictions. On one
+core it costs 1.6 to 1.75 times open (`engaged_phase_targets`, six runs at
+a load of about 15 on this 4-core machine), and the walled town 4.5 times
+against 4.9. What is left is mostly the fighting itself: squads jammed in
+the streets press more bodies together, so phase 3's friend and foe
+searches do more work (phase 3: 1.3 to 1.4 ms per battle second against
+0.7). The obstacle queries are no longer most of it.
 
 **Options for the melee**, which no target holds on one core (2.3 to 3.8
 ms per battle second):
