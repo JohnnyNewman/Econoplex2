@@ -38,6 +38,10 @@ const CELL: f32 = 1.0;
 /// cell each shape is listed, metres: a query within `PAD` of a point
 /// needs only the point's bucket.
 const BUCKET: f32 = 8.0;
+/// `1 / BUCKET`, exact (a power of two), so multiplying by it gives what
+/// dividing by `BUCKET` does.
+const PER_BUCKET: f32 = 1.0 / BUCKET;
+const _: () = assert!(BUCKET * PER_BUCKET == 1.0 && BUCKET.to_bits() & 0x007f_ffff == 0);
 const PAD: f32 = 4.0;
 /// How far ahead a soldier looks for an obstacle in their way, metres: at
 /// most `2 * PAD`, so the buckets at both ends list everything between.
@@ -259,9 +263,10 @@ pub struct Nav {
     gw: usize,
     gh: usize,
     blocked: Vec<u8>,
-    /// Each side's flow field to its own edge of the field, made the first
-    /// time someone of that side runs.
-    home: [OnceLock<Vec<f32>>; 2],
+    /// Each side's way down its flow field to its own edge of the field:
+    /// per cell, the neighbour a runner there heads for (`u32::MAX`: none),
+    /// made the first time someone of that side runs.
+    home: [OnceLock<Vec<u32>>; 2],
     /// Each side's regions: the cells it can reach one from another share
     /// a number (`u32::MAX`: blocked), made the first time that side
     /// searches, so a search for a way there is none (behind a wall closed
@@ -393,7 +398,10 @@ impl Nav {
         if p.x < 0.0 || p.y < 0.0 {
             return None;
         }
-        let (x, y) = ((p.x / CELL) as usize, (p.y / CELL) as usize);
+        // Through u32, a shorter conversion than to usize, and the same
+        // here: from 0 up (NaN gives 0 either way), and past u32::MAX is off
+        // the grid either way.
+        let (x, y) = ((p.x / CELL) as u32 as usize, (p.y / CELL) as u32 as usize);
         (x < self.gw && y < self.gh).then_some(y * self.gw + x)
     }
 
@@ -680,54 +688,130 @@ impl Nav {
         None
     }
 
-    /// Side `side`'s flow field: the length of the way from each cell to its
-    /// own edge of the field (x = 0 for the attackers, the far edge for the
-    /// defenders), made once.
-    fn home_field(&self, side: u8) -> &[f32] {
+    /// Side `side`'s way home: per cell, the neighbour lowest on the side's
+    /// flow field (`home_cost`), if lower than the cell itself and on a way
+    /// home at all, else `u32::MAX`. Made once, the first time someone of
+    /// that side runs. Neighbours are looked at in `STEPS` order and the
+    /// first of equals is kept, so ties fall as they always have.
+    fn home_way(&self, side: u8) -> &[u32] {
         let side = side.min(1);
         self.home[side as usize].get_or_init(|| {
-            let n = self.gw * self.gh;
-            let mut cost = vec![f32::INFINITY; n];
-            let mut heap = BinaryHeap::new();
-            let x = if side == 0 { 0 } else { self.gw - 1 };
-            for y in 0..self.gh {
-                let c = y * self.gw + x;
-                if self.free_cell(c, side) {
-                    cost[c] = 0.0;
-                    heap.push(Reverse((0.0f32.to_bits(), c as u32)));
+            let cost = self.home_cost(side);
+            let (w, h) = (self.gw, self.gh);
+            let mut way = vec![u32::MAX; w * h];
+            for cy in 0..h {
+                let (up, down) = (cy > 0, cy + 1 < h);
+                for cx in 0..w {
+                    let c = cy * w + cx;
+                    let (left, right) = (cx > 0, cx + 1 < w);
+                    let mut best = (cost[c], c);
+                    let mut look = |ok: bool, nc: usize| {
+                        if ok && cost[nc] < best.0 {
+                            best = (cost[nc], nc);
+                        }
+                    };
+                    // `STEPS`, in its order.
+                    look(right, c + 1);
+                    look(left, c.wrapping_sub(1));
+                    look(down, c + w);
+                    look(up, c.wrapping_sub(w));
+                    look(right && down, c + w + 1);
+                    look(right && up, (c + 1).wrapping_sub(w));
+                    look(left && down, (c + w).wrapping_sub(1));
+                    look(left && up, c.wrapping_sub(w + 1));
+                    if best.1 != c && best.0.is_finite() {
+                        way[c] = best.1 as u32;
+                    }
                 }
             }
-            while let Some(Reverse((f, c))) = heap.pop() {
+            way
+        })
+    }
+
+    /// The length of the way from each cell to `side`'s own edge of the
+    /// field (x = 0 for the attackers, the far edge for the defenders),
+    /// round the obstacles: infinite where there is none.
+    ///
+    /// Dijkstra's search with a bucket per metre of length rather than a
+    /// heap. Every step is at least 1 long and adding 1 rounds to no less
+    /// than the next whole metre, so no cell's length falls into the bucket
+    /// being worked through: every cell in it is final, in whatever order
+    /// the bucket is taken. Each cell gets the least over its ways, as with
+    /// the heap, to the bit.
+    fn home_cost(&self, side: u8) -> Vec<f32> {
+        let (w, h) = (self.gw, self.gh);
+        let bit = 1u8 << side.min(1);
+        let free = |c: usize| self.blocked[c] & bit == 0;
+        let mut cost = vec![f32::INFINITY; w * h];
+        let mut done = vec![false; w * h];
+        let mut buckets: Vec<Vec<u32>> = vec![Vec::new()];
+        let x = if side == 0 { 0 } else { w - 1 };
+        for y in 0..h {
+            let c = y * w + x;
+            if free(c) {
+                cost[c] = 0.0;
+                buckets[0].push(c as u32);
+            }
+        }
+        let mut b = 0;
+        let mut list = Vec::new();
+        while b < buckets.len() {
+            std::mem::swap(&mut list, &mut buckets[b]);
+            for &c in &list {
                 let c = c as usize;
-                if f32::from_bits(f) > cost[c] {
+                if done[c] || cost[c] as usize != b {
                     continue;
                 }
-                let (cx, cy) = ((c % self.gw) as i32, (c / self.gw) as i32);
-                for &(dx, dy, step) in &STEPS {
-                    let (nx, ny) = (cx + dx, cy + dy);
-                    if nx < 0 || ny < 0 || nx >= self.gw as i32 || ny >= self.gh as i32 {
-                        continue;
-                    }
-                    let nc = ny as usize * self.gw + nx as usize;
-                    if !self.free_cell(nc, side) {
-                        continue;
-                    }
-                    if dx != 0
-                        && dy != 0
-                        && (!self.free_cell(cy as usize * self.gw + nx as usize, side)
-                            || !self.free_cell(ny as usize * self.gw + cx as usize, side))
-                    {
-                        continue;
-                    }
-                    let k = cost[c] + step;
+                done[c] = true;
+                let (cx, cy) = (c % w, c / w);
+                let here = cost[c];
+                let mut step_to = |nc: usize, step: f32| {
+                    let k = here + step;
                     if k < cost[nc] {
                         cost[nc] = k;
-                        heap.push(Reverse((k.to_bits(), nc as u32)));
+                        let nb = k as usize;
+                        debug_assert!(nb > b);
+                        if nb >= buckets.len() {
+                            buckets.resize_with(nb + 1, Vec::new);
+                        }
+                        buckets[nb].push(nc as u32);
                     }
+                };
+                // Straight on to a free cell; across a corner only between
+                // two free cells.
+                let r = cx + 1 < w && free(c + 1);
+                let l = cx > 0 && free(c - 1);
+                let d = cy + 1 < h && free(c + w);
+                let u = cy > 0 && free(c - w);
+                if r {
+                    step_to(c + 1, 1.0);
+                }
+                if l {
+                    step_to(c - 1, 1.0);
+                }
+                if d {
+                    step_to(c + w, 1.0);
+                }
+                if u {
+                    step_to(c - w, 1.0);
+                }
+                if r && d && free(c + w + 1) {
+                    step_to(c + w + 1, SQRT2);
+                }
+                if r && u && free(c + 1 - w) {
+                    step_to(c + 1 - w, SQRT2);
+                }
+                if l && d && free(c + w - 1) {
+                    step_to(c + w - 1, SQRT2);
+                }
+                if l && u && free(c - w - 1) {
+                    step_to(c - w - 1, SQRT2);
                 }
             }
-            cost
-        })
+            list.clear();
+            b += 1;
+        }
+        cost
     }
 
     /// The way a runner of side `side` at `p` goes for their own edge of the
@@ -735,20 +819,8 @@ impl Nav {
     /// gives no way (off the field, or shut in).
     pub fn home_dir(&self, p: V2, side: u8) -> Option<V2> {
         let c = self.cell_of(p)?;
-        let field = self.home_field(side);
-        let (cx, cy) = ((c % self.gw) as i32, (c / self.gw) as i32);
-        let mut best = (field[c], c);
-        for &(dx, dy, _) in &STEPS {
-            let (nx, ny) = (cx + dx, cy + dy);
-            if nx < 0 || ny < 0 || nx >= self.gw as i32 || ny >= self.gh as i32 {
-                continue;
-            }
-            let nc = ny as usize * self.gw + nx as usize;
-            if field[nc] < best.0 {
-                best = (field[nc], nc);
-            }
-        }
-        (best.1 != c && best.0.is_finite()).then(|| (self.centre(best.1) - p).norm_or(V2::ZERO))
+        let next = self.home_way(side)[c];
+        (next != u32::MAX).then(|| (self.centre(next as usize) - p).norm_or(V2::ZERO))
     }
 }
 
@@ -812,8 +884,9 @@ impl Shapes {
         if p.x < -PAD || p.y < -PAD || p.x > self.width + PAD || p.y > self.height + PAD {
             return &[];
         }
-        let x = ((p.x / BUCKET).max(0.0) as usize).min(self.bw - 1);
-        let y = ((p.y / BUCKET).max(0.0) as usize).min(self.bh - 1);
+        // Through u32, as in `Nav::cell_of`: the same bucket, sooner.
+        let x = ((p.x * PER_BUCKET).max(0.0) as u32 as usize).min(self.bw - 1);
+        let y = ((p.y * PER_BUCKET).max(0.0) as u32 as usize).min(self.bh - 1);
         let k = y * self.bw + x;
         &self.items[self.start[k] as usize..self.start[k + 1] as usize]
     }

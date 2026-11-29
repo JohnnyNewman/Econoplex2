@@ -4,15 +4,62 @@
 //! seconds. The whole battle is fought without captains (`captains.rs`):
 //! with them it is over sooner, at about the same cost, so it loses the
 //! cheap pursuit at its end that the 1 ms counts on. The engaged phase is
-//! fought with them. Targets not met yet: 1 ms on four threads, and a town at most
-//! twice the open battle.
+//! fought with them. A target not met yet: 1 ms on four threads.
 //!
 //! It runs on release builds only (`cargo test --release`). It lives here,
 //! not beside the model, so that it times the library as it ships rather
 //! than the build of it that carries the unit tests.
+//!
+//! The one-core budgets time the CPU the battle's thread used (`Clock`),
+//! not the wall clock, so a busy machine that takes the core away for a
+//! while does not count against the battle. The limits are the same.
 
 use sim_core::battle::{parse_lineup, Battle, BattleModel, BattleParams, CaptainParams};
 use std::time::Instant;
+
+/// A stopwatch on the CPU time of the thread that reads it, where Linux
+/// gives it (`/proc/thread-self/schedstat`: nanoseconds run), and on the
+/// wall clock elsewhere. Read it only on the thread that started it: on a
+/// one-thread pool, inside `install`, where all the battle's work runs.
+struct Clock {
+    cpu: Option<u64>,
+    wall: Instant,
+}
+
+impl Clock {
+    fn start(cpu: bool) -> Self {
+        Clock {
+            cpu: if cpu { thread_cpu_ns() } else { None },
+            wall: Instant::now(),
+        }
+    }
+
+    /// Milliseconds since `start`.
+    fn ms(&self) -> f64 {
+        match (self.cpu, thread_cpu_ns()) {
+            (Some(a), Some(b)) => (b - a) as f64 / 1e6,
+            _ => self.wall.elapsed().as_secs_f64() * 1e3,
+        }
+    }
+}
+
+/// This thread's CPU time in nanoseconds, if the system says.
+fn thread_cpu_ns() -> Option<u64> {
+    let s = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+    s.split_whitespace().next()?.parse().ok()
+}
+
+#[test]
+#[cfg_attr(debug_assertions, ignore = "a timing: release builds only")]
+fn thread_clock_counts_work() {
+    let c = Clock::start(true);
+    let mut x = 0u64;
+    for i in 0..20_000_000u64 {
+        x = std::hint::black_box(x.wrapping_mul(31).wrapping_add(i));
+    }
+    std::hint::black_box(x);
+    assert!(c.ms() > 0.0, "the thread clock did not move");
+}
 
 #[test]
 #[cfg_attr(debug_assertions, ignore = "a timing: release builds only")]
@@ -37,9 +84,9 @@ fn four_thousand_soldiers_within_budget() {
             pool.install(|| {
                 let (field, specs) = parse_lineup(&lineup).unwrap();
                 let mut b = Battle::new(params.clone(), field, specs, 1);
-                let start = Instant::now();
+                let clock = Clock::start(true);
                 let r = b.run();
-                (start.elapsed().as_secs_f64() * 1e3, r.seconds)
+                (clock.ms(), r.seconds)
             })
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -101,14 +148,14 @@ fn engaged_phase_within_budget() {
     );
 }
 
-/// The engaged phase's targets not met yet: at most 1 ms per battle second
-/// on four threads, for live battles on a machine with the cores to spare,
-/// and a town at most twice the open battle on one core. On the shared
-/// 4-core machine this was written on, four threads cost about what one
-/// does and a town about 2.1 times open (see "The engaged phase" in the
-/// design doc).
+/// The engaged phase's targets: at most 1 ms per battle second on four
+/// threads, for live battles on a machine with the cores to spare, and a
+/// town at most twice the open battle on one core. On the shared 4-core
+/// machine this was written on, four threads cost about what one does (not
+/// met yet), and a town 1.6 to 1.75 times open (met; see "The engaged
+/// phase" in the design doc).
 #[test]
-#[ignore = "targets not met yet: run with --ignored on a quiet machine with 4 cores"]
+#[ignore = "the four-thread target is not met yet: run with --ignored on a quiet machine with 4 cores"]
 fn engaged_phase_targets() {
     let side = vec!["swordsmen*40"; 50].join(",");
     let one = engaged(&format!("{side} vs {side}"), 1);
@@ -149,17 +196,20 @@ fn engaged(lineup: &str, threads: usize) -> (f64, f64) {
             pool.install(|| {
                 let (field, specs) = parse_lineup(lineup).unwrap();
                 let mut b = Battle::new(params.clone(), field, specs, 1);
-                let start = Instant::now();
+                // On more threads than one, the work is not all on this
+                // thread, so only the wall clock tells.
+                let cpu = threads == 1;
+                let start = Clock::start(cpu);
                 let mut dearest = 0.0f64;
                 while b.seconds() < 400.0 && !b.finished() {
-                    let (t0, s0) = (Instant::now(), b.seconds());
+                    let (t0, s0) = (Clock::start(cpu), b.seconds());
                     while b.seconds() < s0 + 10.0 && !b.finished() {
                         b.step();
                     }
                     let ds = (b.seconds() - s0).max(1.0) as f64;
-                    dearest = dearest.max(t0.elapsed().as_secs_f64() * 1e3 / ds);
+                    dearest = dearest.max(t0.ms() / ds);
                 }
-                let per = start.elapsed().as_secs_f64() * 1e3 / b.seconds() as f64;
+                let per = start.ms() / b.seconds() as f64;
                 (per, dearest)
             })
         })
