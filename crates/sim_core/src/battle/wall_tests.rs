@@ -207,7 +207,7 @@ fn maces_batter_faster_than_spears() {
 /// open one, and falls to half again as many (both models).
 #[test]
 fn a_wall_is_worth_men() {
-    let n = 8;
+    let n = 16;
     let wins = |model: BattleModel, lineup: &str| {
         (0..n)
             .filter(|&seed| {

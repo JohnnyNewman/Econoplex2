@@ -5,7 +5,8 @@
 //! - **Attackers** facing a closed ring pick a stretch or a gate
 //!   ([`Ring::assault`]) and batter it from outside: the members at it who
 //!   strike nobody strike the wall instead, by their weapon's damage times
-//!   `BattleParams::wall_taken` (blunt best). At no hit points it is a
+//!   `wall_taken` (blunt best; `BattleParams::wall_taken` on the squad
+//!   model, `SoldierParams::wall_taken` on the soldier model). At no hit points it is a
 //!   breach (`Passage::Open`), and every way is planned again. A gate is
 //!   shut against the attack: nobody passes it till it is battered down.
 //! - **Defenders** stand wholly inside it ([`Field::defenders_spot`]).

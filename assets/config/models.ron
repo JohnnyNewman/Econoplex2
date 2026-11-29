@@ -391,12 +391,12 @@
         morale_regen: 0.002,       // morale per second out of the fight
         waver_at: 0.4,
         rout_at: 0.15,
-        wall_cover: 2.0,           // armour class a man on the wall gains against arrows from below
+        wall_cover: 1.5,           // armour class a man on the wall gains against arrows from below
         wall_ground: 2.0,          // attack bonus of his blows on a man climbing it (the higher ground)
         breach_width: 6.0,         // m of gate or breach attackers fight through
-        wall_taken: (0.1, 0.15, 1.0), // share of a blow's pierce, slash, blunt damage a town wall takes
-        wall_strike_up: 0.75,      // squad model: share of the attackers at a wall who strike a defender over it,
-        wall_strike_down: 0.8,     // and of the defenders on it who strike down at them
+        wall_taken: (0.1, 0.15, 1.0), // squad model: share of a blow's pierce, slash, blunt damage a town wall takes
+        wall_strike_up: 0.9,       // squad model: share of the attackers at a wall who strike a defender over it,
+        wall_strike_down: 0.85,    // and of the defenders on it who strike down at them
         wall_over: 0.5,            // m past his reach a defender strikes down over a wall
         wall_shields: true,        // a man below a wall keeps his shield up against blows from above
         skirmish_distance: 40.0,   // m: skirmishing archers back away from enemies this close
@@ -426,7 +426,7 @@
             per: 25.0,             // a captain per this many fighters (at most one per squad; 0: none)
             aura: 0.008,           // morale per second back to those within radius m, up to their start
             radius: 25.0,
-            wall_aura: 0.4,        // squad model: the share of it a squad gets at a town's wall
+            wall_aura: 0.45,       // squad model: the share of it a squad gets at a town's wall
             shock: 0.15,           // morale lost at once within shock_radius m when a captain falls
             shock_radius: 30.0,
             ruler_aura: 2.0,       // a ruler leading in person: aura times this,
@@ -473,6 +473,7 @@
             hit_radius: 0.5,       // m: an arrow hits whoever stands this close to where it lands
             crush_bodies: 4,       // bodies pressing on a soldier at once: a crush (restrained)
             friendly_fire: true,   // arrows hit friends too
+            wall_taken: (0.1, 0.1, 1.0), // share of a blow's pierce, slash, blunt damage a town wall takes on this model
             parallel_from: 2048,   // soldiers from which a battle runs on all threads
         ),
     ),

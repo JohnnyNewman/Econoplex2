@@ -1427,6 +1427,66 @@ mirrors stay in the band without retuning (squad model, 50 seeds,
 attackers' wins: two swordsman squads 34 %, spears 34 %, swordsmen and
 archers 20 %, six swordsman squads 42 %, three against two 96 %).
 
+**Wall mirrors retuned.** At 800 seeds, three of the eight wall mirrors
+were outside the 20–40 % band: two swordsman squads on the soldier model
+(51 %), and swordsmen with archers (15 %) and six swordsman squads (42 %)
+on the squad model. Two swordsman squads on the squad model sat just
+below it (18 %). The two models now batter and climb walls with their own
+numbers:
+
+- **The soldier model's battering.** A town wall takes damage by
+  `soldiers.wall_taken` on the soldier model, at slash 0.1 (pierce 0.1,
+  blunt 1.0). The squad model keeps `battle.wall_taken` at slash 0.15. On
+  the soldier model, two swordsman squads had broken through a gate before
+  its two defending squads could hold it; at 0.12 they won 43 %, at 0.1
+  they win 38 %. Lowering the shared value instead cost the squad model's
+  two swordsman squads nearly all their wins (6 % at 0.1).
+- **The squad model's exchange over the wall.** `wall_strike_up` is now
+  0.9 (from 0.75) and `wall_strike_down` 0.85 (from 0.8), so more of both
+  sides' fronts strike over the wall. `captains.wall_aura` is 0.45 (from
+  0.4): a captain on the wall now holds it 304 s against 281 s without
+  one (+8 %; 0.5 gave +15 %, and 0.55 or more failed the test's 30 %
+  cap). The aura was the one lever that brought six squads down; how far
+  both sides strike moved two squads a lot and six squads little.
+- **Cover against arrows.** `wall_cover` is 1.5 (from 2.0) on both
+  models. This lifts the squad model's swordsmen and archers and leaves
+  the soldier model's in the band.
+
+Attackers' wins in %, 800 seeds, main then this:
+
+| Mirror, walled town | Squads | Soldiers |
+| --- | --- | --- |
+| `swordsmen*40 ×2` | 17.5 → 21.9 | 51.2 → 38.4 |
+| `spearmen*40 ×4` | 26.8 → 33.2 | 26.2 → 26.2 |
+| `swordsmen*30,archers*20` | 14.5 → 29.6 | 38.0 → 39.0 |
+| `swordsmen*40 ×6` | 42.1 → 39.8 | 31.5 → 27.1 |
+
+At 800 seeds a share has a sampling error of about 1.7 points. Two
+swordsman squads on the squad model (21.9 %) and six (39.8 %) are near
+the band's edges. On both models the open-field mirrors (swordsmen,
+spearmen, archers and riders, and two swordsman squads against an
+unwalled town) are unchanged: every parameter here acts only at a wall.
+Three squads against two walled still win 100 % and 99 %
+(`a_wall_is_worth_men` now counts 16 seeds, not 8: with 8, the walled and
+open towns can come out level by chance).
+
+In the economy (16 seeds × 30 years against main at #238), nothing moves
+beyond the spread between seeds:
+
+| | main | this |
+| --- | --- | --- |
+| population | 2,479 ± 122 | 2,472 ± 135 |
+| starve% | 0.03 | 0.03 |
+| raids | 65.6 | 67.3 |
+| raids won by the attackers | 66.6 % | 66.2 % |
+| conquests | 10.1 | 10.2 |
+| soldiers fallen | 264 | 268 |
+| share of a ring standing at year 30 | 78 % | 80 % |
+| sieges / surrenders a run | 1.62 / 0.44 | 2.00 / 0.50 |
+| end-of-winter reserve (months) | 5.40 | 5.27 |
+
+Every health band holds.
+
 **In the economy, measured.** 16 seeds × 30 years against main (#221):
 
 | | main | walls |

@@ -181,7 +181,8 @@ pub struct BattleParams {
     pub breach_width: f32,
     /// A town wall's stretches and gates (`Field::walls`): the share of a
     /// weapon's damage of each type (pierce, slash, blunt) that a blow on
-    /// one takes off its hit points.
+    /// one takes off its hit points, on the squad model (the soldier
+    /// model's is `soldiers.wall_taken`).
     pub wall_taken: PerType,
     /// The squad model's shares, in expected values, of the soldier
     /// model's men at a town's wall who find an enemy within reach over
@@ -255,12 +256,12 @@ impl Default for BattleParams {
             morale_regen: 0.002,
             waver_at: 0.4,
             rout_at: 0.15,
-            wall_cover: 2.0,
+            wall_cover: 1.5,
             wall_ground: 2.0,
             breach_width: 6.0,
             wall_taken: [0.1, 0.15, 1.0],
-            wall_strike_up: 0.75,
-            wall_strike_down: 0.8,
+            wall_strike_up: 0.9,
+            wall_strike_down: 0.85,
             wall_over: 0.5,
             wall_shields: true,
             skirmish_distance: 40.0,
