@@ -263,14 +263,15 @@ starves.
     to a siege". The batch table has "sieges" and "surr" columns (sieges
     laid and towns that gave up, per run).
   - **Measured.** Over 16 seeds and 30 years (main first, then with
-    this), 2.9 sieges are laid per run (± 4.5 between seeds). No town
-    gave up to one: towns hold about 100 days of food and keep working
-    the land inside the walls, so a ram breach and a storm end most
-    sieges first. Raids (68.2 and 67.4 a run), raids won (72% and 71%),
-    conquests (11.9 and 12.2) and the fallen (280 and 278) stay within
-    the spread between seeds. The population ends at 2437 and 2426. The
-    health bands hold: starve% is 0.00 on both, the end-of-winter reserve
-    is 5.25 and 5.30 months, and happiness is 0.35 on both.
+    this, raids auto-resolved on the soldier model), 2.6 sieges are laid
+    per run (± 3.1 between seeds). No town gave up to one: towns hold
+    about 100 days of food and keep working the land inside the walls,
+    so a ram breach and a storm end most sieges first. Raids (67.7 and
+    67.9 a run), raids won (67% and 66%), conquests (9.6 and 9.8) and the
+    fallen (275 and 280) stay within the spread between seeds. The
+    population ends at 2477 and 2466. The health bands hold: starve% is
+    0.00 on both, the end-of-winter reserve is 5.43 and 5.30 months, and
+    happiness is 0.35 and 0.36.
 
 ## 6. Commanders as people
 
