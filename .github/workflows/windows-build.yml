@@ -1,0 +1,37 @@
+name: Windows build
+
+# A playable Windows build of both clients, run by hand from the Actions tab.
+# The zip holds econoplex3d.exe (3D), econoplex.exe (2D), econoplex-sim.exe and an assets folder; unzip it anywhere
+# and double-click econoplex3d.exe (or econoplex.exe for the 2D client).
+
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    name: build (windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build both clients
+        run: cargo build --release --locked -p game3d -p game -p sim_cli
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "econoplex-windows"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item target/release/econoplex3d.exe, target/release/econoplex.exe, target/release/econoplex-sim.exe $out
+          Copy-Item -Recurse assets "$out/assets"
+          Copy-Item -Recurse crates/game3d/assets/shaders "$out/assets/shaders"
+          Copy-Item README.md $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: econoplex-windows-${{ github.sha }}
+          path: econoplex-windows
+          retention-days: 30
